@@ -32,21 +32,15 @@
 
 ### C. GitHub 배포 준비 (STEP 2)
 - [x] `supabase/make_admin.sql` 의 본인 이메일을 예시(`admin@example.com`)로 되돌림 (2026-12-11, Claude)
-- [ ] Git 사용자 설정 (터미널에서 1회)
-  ```powershell
-  git config --global user.name "본인이름"
-  git config --global user.email "GitHub에 등록한 이메일"
-  ```
-- [ ] GitHub 가입/로그인 → 오른쪽 위 **+ → New repository**
-  - 이름 예: `knou-lms` · **Public** · README/.gitignore 추가 **체크하지 않음** → Create
-- [ ] 저장소 **Settings → Secrets and variables → Actions → New repository secret** 2개 등록
-  - `VITE_SUPABASE_URL` = `.env.local` 의 URL 값
-  - `VITE_SUPABASE_ANON_KEY` = `.env.local` 의 키 값
-- [ ] 저장소 **Settings → Pages → Build and deployment → Source: GitHub Actions** 선택
-- [ ] 저장소 주소(`https://github.com/아이디/knou-lms`)를 Claude에게 알려주기 → 업로드(push)는 Claude가 진행 (첫 push 때 GitHub 로그인 창이 뜨면 직접 로그인)
+- [x] Git 사용자 설정 (이 저장소 한정, ojidam0803 / 커밋 이메일은 GitHub noreply 주소 — 실제 이메일 비노출)
+- [ ] (권장) https://github.com/settings/emails → Keep my email addresses private + Block command line pushes that expose my email 체크
+- [x] GitHub 저장소 생성: https://github.com/ojidam0803/knou-lms (Public)
+- [x] 첫 push 완료 (2026-12-11), Actions 배포 성공 ✓, Pages 소스 설정 확인됨
+- [x] Actions Secrets 2개 등록 + 재배포 (2026-12-11)
+- [x] 커밋 작성자 이메일을 noreply 로 바꿔 강제 push (실제 이메일 비노출 확인)
 
 ### D. 배포 후
-- [ ] 저장소 **Actions** 탭에서 초록색 ✓ 확인 → `https://아이디.github.io/knou-lms/` 접속
+- [x] 공개 주소 https://ojidam0803.github.io/knou-lms/ 접속 확인 (홈·매뉴얼 정상, Supabase 설정 포함 확인). 흰 화면이면 Ctrl+F5(캐시 새로고침)
 - [ ] 배포 사이트에서 로그인·강의 시청·과제 제출 한 번씩 재확인
 - [ ] (선택) Supabase → Authentication → URL Configuration → **Site URL** 에 배포 주소 입력
 - [ ] (선택) 매뉴얼에 화면 캡처 추가가 필요하면 캡처 이미지를 폴더에 넣고 Claude에게 요청
@@ -96,10 +90,10 @@
 | 1-11 | **F8** 성적/진도 | 학생 내 성적(강좌별 진도·과제·퀴즈·총점) + 교수자 수강생·성적표(추가) | 🟡 테스트 대기 |
 | 1-12 | 로컬 통합 테스트 | 3개 역할 전체 흐름, 모바일 화면 | ⬜ 사용자 → ★B |
 
-### STEP 2. 웹 무료 배포 (GitHub)  🟡 (준비 완료, 사용자 작업 대기)
+### STEP 2. 웹 무료 배포 (GitHub)  ✅ (https://ojidam0803.github.io/knou-lms/)
 - [x] GitHub Actions 배포 설정 작성 (`.github/workflows/deploy.yml`)
 - [x] 로컬 Git 저장소 생성(`main`), `.env.local`·`node_modules`·`dist` 업로드 제외 확인
-- [ ] GitHub 저장소 생성, Secrets 2개, Pages 소스 설정 → ★C
+- [x] GitHub 저장소 생성, Secrets 2개, Pages 소스 설정, 배포 확인
 - [ ] 코드 업로드(push) → Claude
 - [ ] 배포 사이트 재점검 → ★D
 
@@ -180,4 +174,6 @@ supabase/
 | 2026-12-11 | 1-6 F3, 1-7 F4 구현. 수강생 수 집계 함수 `enrollment_count` 추가 |
 | 2026-12-11 | 1-8 F5 과제(출제·제출·파일·채점), 1-9 F6 퀴즈(출제·응시·서버 채점), 1-10 F7 공지·게시판, 1-11 F8 내 성적 + 교수자 성적표 구현. 빌드 성공 |
 | 2026-12-11 | STEP 2 준비: GitHub Actions 배포 설정, 로컬 Git 저장소(main) 생성, 비밀값 업로드 제외 확인 |
+| 2026-12-11 | GitHub 첫 push(ojidam0803/knou-lms), Actions 배포 성공. Secrets 미등록으로 사이트 흰 화면 → Secrets 등록 후 재배포 필요 |
+| 2026-12-11 | 커밋 이메일 noreply 로 교체(강제 push), Secrets 등록·재배포 후 공개 사이트 정상 동작 확인 |
 | 2026-12-11 | STEP 3: 사용 매뉴얼 페이지(/manual) 작성, 상단·모바일·푸터 링크 연결, 화면 확인 |

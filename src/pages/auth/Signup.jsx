@@ -85,6 +85,8 @@ export default function Signup() {
         <button className="btn-primary w-full" disabled={busy}>{busy ? '가입 중…' : '가입하기'}</button>
         <p className="text-center text-sm text-slate-500">
           이미 계정이 있으신가요? <Link to="/login" className="font-medium text-blue-700 hover:underline">로그인</Link>
+          <span className="mx-2 text-slate-300">|</span>
+          <Link to="/manual" className="font-medium text-blue-700 hover:underline">사용 매뉴얼</Link>
         </p>
       </form>
     </div>

@@ -25,6 +25,8 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const menus = user ? MENUS[role] ?? [] : []
+  // 로그인한 사용자는 매뉴얼의 내 역할 탭으로 바로 연결
+  const manualTo = user && role ? `/manual?role=${role}` : '/manual'
 
   const handleSignOut = async () => {
     await signOut()
@@ -39,7 +41,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-800">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-20 border-b print:hidden border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2 font-bold text-blue-800" onClick={() => setOpen(false)}>
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-700 text-sm text-white">LMS</span>
@@ -56,7 +58,7 @@ export default function Layout() {
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
-            <NavLink to="/manual" className={linkClass}>사용 매뉴얼</NavLink>
+            <NavLink to={manualTo} className={linkClass}>사용 매뉴얼</NavLink>
             {user ? (
               <>
                 <NavLink to="/me" className={linkClass}>
@@ -92,7 +94,7 @@ export default function Layout() {
                 {m.label}
               </NavLink>
             ))}
-            <NavLink to="/manual" className={linkClass}>사용 매뉴얼</NavLink>
+            <NavLink to={manualTo} className={linkClass}>사용 매뉴얼</NavLink>
             {user ? (
               <>
                 <NavLink to="/me" className={linkClass}>내 정보 ({profile?.name || user.email})</NavLink>
@@ -114,8 +116,8 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400">
-        <Link to="/manual" className="mr-3 font-medium text-slate-500 hover:underline">사용 매뉴얼</Link>
+      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400 print:hidden">
+        <Link to={manualTo}className="mr-3 font-medium text-slate-500 hover:underline">사용 매뉴얼</Link>
         © 방송통신대학 LMS
       </footer>
     </div>

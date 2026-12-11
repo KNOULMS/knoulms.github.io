@@ -2,12 +2,23 @@ import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 // 사용 매뉴얼 (STEP 3) — 로그인 없이 볼 수 있음. 탭: 시작하기 / 학생 / 교수자 / 관리자 / FAQ
+// 역할별 바로가기: #/manual?role=student | instructor | admin | faq
+const SITE_URL = 'https://knoulms.github.io'
+
 const SECTIONS = [
   {
     key: 'start',
     label: '시작하기',
     body: (
       <>
+        <H>접속 주소</H>
+        <p>
+          PC·휴대폰 브라우저(크롬, 엣지, 사파리, 삼성 인터넷)에서{' '}
+          <a href={SITE_URL} className="font-medium text-blue-700 hover:underline">{SITE_URL.replace('https://', '')}</a>{' '}
+          로 접속합니다. 별도 앱 설치는 필요 없습니다.
+        </p>
+        <Tip>휴대폰에서는 브라우저 메뉴의 “홈 화면에 추가”를 누르면 앱처럼 바로 열 수 있습니다.</Tip>
+
         <H>회원가입</H>
         <Steps items={[
           '오른쪽 위 [회원가입]을 누릅니다.',
@@ -223,8 +234,25 @@ export default function Manual() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="page-title">사용 매뉴얼</h1>
-      <div className="grid gap-6 md:grid-cols-[12rem_1fr]">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="page-title mb-0">사용 매뉴얼</h1>
+        <button className="btn-secondary print:hidden" onClick={() => window.print()}>
+          🖨️ 인쇄 · PDF 저장
+        </button>
+      </div>
+
+      {/* 인쇄할 때는 모든 탭을 이어서 출력 */}
+      <div className="hidden print:block">
+        <p className="mb-4 text-sm text-slate-500">방송통신대학 LMS · {SITE_URL}</p>
+        {SECTIONS.map((s) => (
+          <section key={s.key} className="mb-8 break-inside-avoid-page">
+            <h2 className="mb-4 border-b border-slate-300 pb-2 text-xl font-bold text-blue-800">{s.label}</h2>
+            {s.body}
+          </section>
+        ))}
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-[12rem_1fr] print:hidden">
         <nav className="flex gap-1 overflow-x-auto md:flex-col">
           {SECTIONS.map((s) => (
             <button
@@ -243,7 +271,7 @@ export default function Manual() {
           {current.body}
         </article>
       </div>
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 text-center text-sm text-slate-500 print:hidden">
         더 궁금한 점은 강좌의 질문 게시판을 이용하세요. <Link to="/" className="text-blue-700 hover:underline">홈으로</Link>
       </p>
     </div>

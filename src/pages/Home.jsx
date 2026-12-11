@@ -34,6 +34,9 @@ export default function Home() {
           <Link to="/signup" className="btn-primary">회원가입</Link>
           <Link to="/login" className="btn-secondary">로그인</Link>
         </div>
+        <p className="mt-6 text-sm text-slate-500">
+          처음이신가요? <Link to="/manual" className="font-medium text-blue-700 hover:underline">사용 매뉴얼 보기 →</Link>
+        </p>
       </section>
     )
   }
@@ -61,6 +64,10 @@ export default function Home() {
             <p className="mt-1 text-sm text-slate-500">{s.desc}</p>
           </Link>
         ))}
+        <Link to={`/manual?role=${role}`} className="card border-dashed transition hover:border-blue-300 hover:shadow-md">
+          <h2 className="font-semibold text-slate-900">📖 사용 매뉴얼</h2>
+          <p className="mt-1 text-sm text-slate-500">{ROLE_LABEL[role]} 기능 사용법과 자주 묻는 질문을 봅니다.</p>
+        </Link>
       </div>
     </div>
   )

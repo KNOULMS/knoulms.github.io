@@ -11,8 +11,8 @@
 > Claude가 대신할 수 없는 작업입니다 (계정 로그인·대시보드 설정·실제 화면 테스트). 위에서부터 순서대로 진행하세요.
 
 ### A. DB 최신화 (필수, 1분)
-- [ ] Supabase → **SQL Editor** → `supabase/schema.sql` **전체** 붙여넣기 → **Run** → "Success" 확인
-  - 이번에 수강생 수 집계 함수가 추가됨. 기존 데이터는 유지됨. 안 하면 강좌 목록·상세에서 오류
+- [x] `supabase/schema.sql` 재실행 — 2026-12-11 Claude가 공개 키 조회로 적용 확인 (테이블 14개, enrollment_count·submit_quiz 존재)
+- [ ] `supabase/check.sql` 을 SQL Editor에서 Run → ok 열이 모두 true 인지 확인 (트리거·RLS·버킷·관리자)
 
 ### B. 로컬 통합 테스트 (1-12) — `npm run dev` 후 http://localhost:5173
 계정 3개 필요: 관리자(본인) / 교수자(`+prof`) / 학생(`+stu` 등 하나 더 가입)
@@ -32,20 +32,22 @@
 
 ### C. GitHub 배포 준비 (STEP 2)
 - [x] `supabase/make_admin.sql` 의 본인 이메일을 예시(`admin@example.com`)로 되돌림 (2026-12-11, Claude)
-- [x] Git 사용자 설정 (이 저장소 한정, ojidam0803 / 커밋 이메일은 GitHub noreply 주소 — 실제 이메일 비노출)
+- [x] Git 사용자 설정 (이 저장소 한정 / 커밋 이메일은 GitHub noreply 주소 — 실제 이메일 비노출)
 - [ ] (권장) https://github.com/settings/emails → Keep my email addresses private + Block command line pushes that expose my email 체크
-- [x] GitHub 저장소 생성: https://github.com/ojidam0803/knou-lms (Public)
+- [x] GitHub 저장소 생성 → 개인 아이디 비노출을 위해 조직으로 이전: https://github.com/KNOULMS/knou-lms (Public)
 - [x] 첫 push 완료 (2026-12-11), Actions 배포 성공 ✓, Pages 소스 설정 확인됨
 - [x] Actions Secrets 2개 등록 + 재배포 (2026-12-11)
 - [x] 커밋 작성자 이메일을 noreply 로 바꿔 강제 push (실제 이메일 비노출 확인)
 
 ### D. 배포 후
-- [x] 공개 주소 https://ojidam0803.github.io/knou-lms/ 접속 확인 (홈·매뉴얼 정상, Supabase 설정 포함 확인). 흰 화면이면 Ctrl+F5(캐시 새로고침)
+- [x] 공개 주소 https://knoulms.github.io/knou-lms/ 접속 확인 (홈·매뉴얼 정상, Supabase 설정 포함 확인). 흰 화면이면 Ctrl+F5(캐시 새로고침)
 - [ ] 배포 사이트에서 로그인·강의 시청·과제 제출 한 번씩 재확인
 - [ ] (선택) Supabase → Authentication → URL Configuration → **Site URL** 에 배포 주소 입력
 - [ ] (선택) 매뉴얼에 화면 캡처 추가가 필요하면 캡처 이미지를 폴더에 넣고 Claude에게 요청
 
 ### E. 실서비스 전 결정 (나중에)
+- [ ] ⚠️ Supabase 무료 플랜은 **7일간 접속이 없으면 프로젝트가 일시정지**됨 → 대시보드에서 Restore 로 복구 (데이터 유지). 수업 기간엔 주 1회 이상 사이트 사용
+- [ ] (선택) 비로그인 사용자의 수강생 수·승인 여부 조회 차단 SQL 추가 (위험도 낮음)
 - [ ] 이메일 인증 다시 켤지 (켜면 무료 메일 한도 시간당 2~3통 → 외부 SMTP 연결 필요)
 - [ ] 테스트용 계정·강좌 정리 (관리자 화면에서 삭제, 계정은 Supabase → Authentication → Users)
 
@@ -90,7 +92,7 @@
 | 1-11 | **F8** 성적/진도 | 학생 내 성적(강좌별 진도·과제·퀴즈·총점) + 교수자 수강생·성적표(추가) | 🟡 테스트 대기 |
 | 1-12 | 로컬 통합 테스트 | 3개 역할 전체 흐름, 모바일 화면 | ⬜ 사용자 → ★B |
 
-### STEP 2. 웹 무료 배포 (GitHub)  ✅ (https://ojidam0803.github.io/knou-lms/)
+### STEP 2. 웹 무료 배포 (GitHub)  ✅ (https://knoulms.github.io/knou-lms/)
 - [x] GitHub Actions 배포 설정 작성 (`.github/workflows/deploy.yml`)
 - [x] 로컬 Git 저장소 생성(`main`), `.env.local`·`node_modules`·`dist` 업로드 제외 확인
 - [x] GitHub 저장소 생성, Secrets 2개, Pages 소스 설정, 배포 확인
@@ -174,6 +176,8 @@ supabase/
 | 2026-12-11 | 1-6 F3, 1-7 F4 구현. 수강생 수 집계 함수 `enrollment_count` 추가 |
 | 2026-12-11 | 1-8 F5 과제(출제·제출·파일·채점), 1-9 F6 퀴즈(출제·응시·서버 채점), 1-10 F7 공지·게시판, 1-11 F8 내 성적 + 교수자 성적표 구현. 빌드 성공 |
 | 2026-12-11 | STEP 2 준비: GitHub Actions 배포 설정, 로컬 Git 저장소(main) 생성, 비밀값 업로드 제외 확인 |
-| 2026-12-11 | GitHub 첫 push(ojidam0803/knou-lms), Actions 배포 성공. Secrets 미등록으로 사이트 흰 화면 → Secrets 등록 후 재배포 필요 |
+| 2026-12-11 | GitHub 첫 push, Actions 배포 성공. Secrets 미등록으로 사이트 흰 화면 → Secrets 등록 후 재배포 필요 |
 | 2026-12-11 | 커밋 이메일 noreply 로 교체(강제 push), Secrets 등록·재배포 후 공개 사이트 정상 동작 확인 |
+| 2026-12-11 | 개인정보 비노출: 저장소를 조직 KNOULMS 로 이전, 사이트 주소 https://knoulms.github.io/knou-lms/ 로 변경, 점검용 supabase/check.sql 추가 |
+| 2026-12-11 | 기능 범위 이미지 대조 점검: 역할 3종·F1~F8·화면 목록·반응형·제외 항목 모두 코드 반영 확인 (실사용 테스트는 ★B) |
 | 2026-12-11 | STEP 3: 사용 매뉴얼 페이지(/manual) 작성, 상단·모바일·푸터 링크 연결, 화면 확인 |

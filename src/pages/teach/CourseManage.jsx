@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../contexts/AuthContext'
+import { ErrorBox, Loading, StatusBadge } from '../../components/ui'
+import CourseForm from './CourseForm'
+import LectureManager from './LectureManager'
+import AssignmentManager from './AssignmentManager'
+import QuizManager from './QuizManager'
+import Gradebook from './Gradebook'
+import Notices from '../../components/Notices'
+import Board from '../../components/Board'
+
+const TABS = [
+  { key: 'lectures', label: '강의' },
+  { key: 'assignments', label: '과제' },
+  { key: 'quizzes', label: '퀴즈' },
+  { key: 'notices', label: '공지' },
+  { key: 'board', label: '질문 게시판' },
+  { key: 'students', label: '수강생·성적' },
+  { key: 'info', label: '강좌 정보' },
+]
+
+// 교수자: 강좌 운영 화면 (탭)
+export default function CourseManage() {
+  const { courseId } = useParams()
+  const { user, role } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') ?? 'lectures'
+  const [course, setCourse] = useState(undefined)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    supabase
+      .from('courses')
+      .select('*')
+      .eq('id', courseId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        setError(error)
+        setCourse(data)
+      })
+  }, [courseId])
+
+  if (course === undefined) return <Loading />
+  if (!course || (course.instructor_id !== user.id && role !== 'admin')) {
+    return (
+      <div className="card text-center">
+        <p className="font-semibold">강좌를 찾을 수 없거나 관리 권한이 없습니다.</p>
+        <ErrorBox error={error} />
+        <Link to="/teach" className="btn-secondary mt-4">내 강좌 목록</Link>
+      </div>
+    )
+  }
+
+  const current = TABS.find((t) => t.key === tab) ?? TABS[0]
+
+  return (
+    <div>
+      <Link to="/teach" className="text-sm text-slate-500 hover:underline">← 내 강좌 관리</Link>
+      <div className="mt-2 mb-6 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">{course.title}</h1>
+        <StatusBadge status={course.status} />
+      </div>
+
+      {course.status !== 'approved' && (
+        <p className="mb-6 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          {course.status === 'pending'
+            ? '관리자 승인 대기 중입니다. 승인되면 학생들이 강좌 목록에서 볼 수 있습니다.'
+            : '반려된 강좌입니다. 내용을 보완한 뒤 관리자에게 문의하세요.'}
+        </p>
+      )}
+
+      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setParams({ tab: t.key }, { replace: true })}
+            className={`shrink-0 border-b-2 px-4 py-2 text-sm font-medium ${
+              current.key === t.key ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {current.key === 'lectures' && <LectureManager courseId={course.id} />}
+      {current.key === 'info' && (
+        <div className="max-w-2xl">
+          <CourseForm course={course} onSaved={setCourse} />
+        </div>
+      )}
+      {current.key === 'assignments' && <AssignmentManager courseId={course.id} />}
+      {current.key === 'quizzes' && <QuizManager courseId={course.id} />}
+      {current.key === 'notices' && <Notices courseId={course.id} canEdit />}
+      {current.key === 'board' && <Board courseId={course.id} canModerate />}
+      {current.key === 'students' && <Gradebook courseId={course.id} />}
+    </div>
+  )
+}

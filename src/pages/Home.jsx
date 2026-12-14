@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { ROLE_LABEL } from '../lib/supabase'
+import { t } from '../i18n'
 
 const SHORTCUTS = {
   student: [
@@ -21,21 +22,21 @@ const SHORTCUTS = {
 export default function Home() {
   const { user, profile, role, loading } = useAuth()
 
-  if (loading) return <p className="text-slate-500">불러오는 중…</p>
+  if (loading) return <p className="text-slate-500">{t("불러오는 중…")}</p>
 
   if (!user) {
     return (
-      <section className="py-10 text-center sm:py-20">
-        <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">언제 어디서나 배우는<br className="sm:hidden" /> 원격 학습</h1>
+      <section className="mx-auto mt-4 max-w-2xl rounded-2xl bg-white/70 px-6 py-10 text-center shadow-sm backdrop-blur-sm sm:mt-12 sm:py-16">
+        <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">{t("언제 어디서나 배우는")}<br className="sm:hidden" /> {t("원격 학습")}</h1>
         <p className="mx-auto mt-4 max-w-xl text-slate-600">
-          강의 시청, 과제 제출, 퀴즈 응시, 성적 확인까지 한 곳에서.
+          {t("강의 시청, 과제 제출, 퀴즈 응시, 성적 확인까지 한 곳에서.")}
         </p>
         <div className="mt-8 flex justify-center gap-3">
-          <Link to="/signup" className="btn-primary">회원가입</Link>
-          <Link to="/login" className="btn-secondary">로그인</Link>
+          <Link to="/signup" className="btn-primary">{t("회원가입")}</Link>
+          <Link to="/login" className="btn-secondary">{t("로그인")}</Link>
         </div>
         <p className="mt-6 text-sm text-slate-500">
-          처음이신가요? <Link to="/manual" className="font-medium text-blue-700 hover:underline">사용 매뉴얼 보기 →</Link>
+          {t("처음이신가요?")} <Link to="/manual" className="font-medium text-blue-700 hover:underline">{t("사용 매뉴얼 보기 →")}</Link>
         </p>
       </section>
     )
@@ -44,9 +45,9 @@ export default function Home() {
   if (!profile) {
     return (
       <div className="card">
-        <p className="font-semibold">프로필 정보를 불러오지 못했습니다.</p>
+        <p className="font-semibold">{t("프로필 정보를 불러오지 못했습니다.")}</p>
         <p className="mt-2 text-sm text-slate-500">
-          데이터베이스 설정(supabase/schema.sql)이 아직 적용되지 않았을 수 있습니다.
+          {t("데이터베이스 설정(supabase/schema.sql)이 아직 적용되지 않았을 수 있습니다.")}
         </p>
       </div>
     )
@@ -55,18 +56,18 @@ export default function Home() {
   return (
     <div>
       <h1 className="page-title">
-        {profile.name}님, 환영합니다 <span className="text-base font-normal text-slate-400">({ROLE_LABEL[role]})</span>
+        {t("{name}님, 환영합니다", { name: profile.name })} <span className="text-base font-normal text-slate-400">({ROLE_LABEL[role]})</span>
       </h1>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {(SHORTCUTS[role] ?? []).map((s) => (
           <Link key={s.to} to={s.to} className="card transition hover:border-blue-300 hover:shadow-md">
-            <h2 className="font-semibold text-slate-900">{s.title}</h2>
-            <p className="mt-1 text-sm text-slate-500">{s.desc}</p>
+            <h2 className="font-semibold text-slate-900">{t(s.title)}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t(s.desc)}</p>
           </Link>
         ))}
         <Link to={`/manual?role=${role}`} className="card border-dashed transition hover:border-blue-300 hover:shadow-md">
-          <h2 className="font-semibold text-slate-900">📖 사용 매뉴얼</h2>
-          <p className="mt-1 text-sm text-slate-500">{ROLE_LABEL[role]} 기능 사용법과 자주 묻는 질문을 봅니다.</p>
+          <h2 className="font-semibold text-slate-900">{t("📖 사용 매뉴얼")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("{role} 기능 사용법과 자주 묻는 질문을 봅니다.", { role: ROLE_LABEL[role] })}</p>
         </Link>
       </div>
     </div>

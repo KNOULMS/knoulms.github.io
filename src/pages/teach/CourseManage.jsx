@@ -10,6 +10,7 @@ import QuizManager from './QuizManager'
 import Gradebook from './Gradebook'
 import Notices from '../../components/Notices'
 import Board from '../../components/Board'
+import { t } from '../../i18n'
 
 const TABS = [
   { key: 'lectures', label: '강의' },
@@ -46,18 +47,18 @@ export default function CourseManage() {
   if (!course || (course.instructor_id !== user.id && role !== 'admin')) {
     return (
       <div className="card text-center">
-        <p className="font-semibold">강좌를 찾을 수 없거나 관리 권한이 없습니다.</p>
+        <p className="font-semibold">{t("강좌를 찾을 수 없거나 관리 권한이 없습니다.")}</p>
         <ErrorBox error={error} />
-        <Link to="/teach" className="btn-secondary mt-4">내 강좌 목록</Link>
+        <Link to="/teach" className="btn-secondary mt-4">{t("내 강좌 목록")}</Link>
       </div>
     )
   }
 
-  const current = TABS.find((t) => t.key === tab) ?? TABS[0]
+  const current = TABS.find((x) => x.key === tab) ?? TABS[0]
 
   return (
     <div>
-      <Link to="/teach" className="text-sm text-slate-500 hover:underline">← 내 강좌 관리</Link>
+      <Link to="/teach" className="text-sm text-slate-500 hover:underline">{t("← 내 강좌 관리")}</Link>
       <div className="mt-2 mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-slate-900">{course.title}</h1>
         <StatusBadge status={course.status} />
@@ -66,21 +67,21 @@ export default function CourseManage() {
       {course.status !== 'approved' && (
         <p className="mb-6 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
           {course.status === 'pending'
-            ? '관리자 승인 대기 중입니다. 승인되면 학생들이 강좌 목록에서 볼 수 있습니다.'
-            : '반려된 강좌입니다. 내용을 보완한 뒤 관리자에게 문의하세요.'}
+            ? t("관리자 승인 대기 중입니다. 승인되면 학생들이 강좌 목록에서 볼 수 있습니다.")
+            : t("반려된 강좌입니다. 내용을 보완한 뒤 관리자에게 문의하세요.")}
         </p>
       )}
 
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
-        {TABS.map((t) => (
+        {TABS.map((tb) => (
           <button
-            key={t.key}
-            onClick={() => setParams({ tab: t.key }, { replace: true })}
+            key={tb.key}
+            onClick={() => setParams({ tab: tb.key }, { replace: true })}
             className={`shrink-0 border-b-2 px-4 py-2 text-sm font-medium ${
-              current.key === t.key ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+              current.key === tb.key ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            {t.label}
+            {t(tb.label)}
           </button>
         ))}
       </nav>

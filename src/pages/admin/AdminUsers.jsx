@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase, ROLE_LABEL } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { ErrorBox, Loading, formatDate } from '../../components/ui'
+import { t } from '../../i18n'
 
 // 관리자: 사용자 목록 · 역할 변경
 export default function AdminUsers() {
@@ -23,7 +24,7 @@ export default function AdminUsers() {
   }, [load])
 
   const changeRole = async (u, role) => {
-    if (!confirm(`${u.name || u.email} 님의 역할을 "${ROLE_LABEL[role]}"(으)로 바꿀까요?`)) return
+    if (!confirm(t("{name} 님의 역할을 \"{role}\"(으)로 바꿀까요?", { name: u.name || u.email, role: ROLE_LABEL[role] }))) return
     const { error } = await supabase.from('profiles').update({ role }).eq('id', u.id)
     if (error) return setError(error)
     setMsg(`${u.name || u.email} → ${ROLE_LABEL[role]}`)
@@ -43,12 +44,12 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <h1 className="page-title">사용자 관리</h1>
+      <h1 className="page-title">{t("사용자 관리")}</h1>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <input className="input max-w-xs" placeholder="이름·이메일 검색" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input max-w-xs" placeholder={t("이름·이메일 검색")} value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input w-auto" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-          <option value="">전체 ({users?.length ?? 0})</option>
+          <option value="">{t("전체 ({n})", { n: users?.length ?? 0 })}</option>
           {Object.entries(ROLE_LABEL).map(([k, v]) => (
             <option key={k} value={k}>{v} ({counts[k] ?? 0})</option>
           ))}
@@ -56,7 +57,7 @@ export default function AdminUsers() {
       </div>
 
       <ErrorBox error={error} />
-      {msg && <p className="mb-3 rounded-lg bg-green-50 p-3 text-sm text-green-700">역할 변경 완료: {msg}</p>}
+      {msg && <p className="mb-3 rounded-lg bg-green-50 p-3 text-sm text-green-700">{t("역할 변경 완료: {msg}", { msg })}</p>}
 
       {!users ? (
         <Loading />
@@ -65,10 +66,10 @@ export default function AdminUsers() {
           <table className="w-full min-w-[560px] text-sm">
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
-                <th className="px-4 py-3">이름</th>
-                <th className="px-4 py-3">이메일</th>
-                <th className="px-4 py-3">가입일</th>
-                <th className="px-4 py-3">역할</th>
+                <th className="px-4 py-3">{t("이름")}</th>
+                <th className="px-4 py-3">{t("이메일")}</th>
+                <th className="px-4 py-3">{t("가입일")}</th>
+                <th className="px-4 py-3">{t("역할")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -79,7 +80,7 @@ export default function AdminUsers() {
                   <td className="px-4 py-3 text-slate-500">{formatDate(u.created_at)}</td>
                   <td className="px-4 py-3">
                     {u.id === user.id ? (
-                      <span className="text-xs text-slate-400">{ROLE_LABEL[u.role]} (본인)</span>
+                      <span className="text-xs text-slate-400">{ROLE_LABEL[u.role]} {t("(본인)")}</span>
                     ) : (
                       <select className="input w-auto py-1" value={u.role} onChange={(e) => changeRole(u, e.target.value)}>
                         {Object.entries(ROLE_LABEL).map(([k, v]) => (
@@ -91,14 +92,14 @@ export default function AdminUsers() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">해당하는 사용자가 없습니다.</td></tr>
+                <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">{t("해당하는 사용자가 없습니다.")}</td></tr>
               )}
             </tbody>
           </table>
         </div>
       )}
       <p className="mt-4 text-xs text-slate-400">
-        본인 역할은 실수 방지를 위해 여기서 바꿀 수 없습니다. 회원 계정 삭제는 Supabase 대시보드 → Authentication → Users 에서 합니다.
+        {t("본인 역할은 실수 방지를 위해 여기서 바꿀 수 없습니다. 회원 계정 삭제는 Supabase 대시보드 → Authentication → Users 에서 합니다.")}
       </p>
     </div>
   )

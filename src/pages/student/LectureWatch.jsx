@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { getYoutubeId } from '../../lib/youtube'
 import { loadYoutubeApi } from '../../lib/youtubeApi'
 import { ErrorBox, Loading } from '../../components/ui'
+import { t } from '../../i18n'
 
 const COMPLETE_RATIO = 0.9 // 실제 재생한 시간이 영상 길이의 90% 이상이면 자동 완료
 const TICK = 1 // 초
@@ -99,14 +100,14 @@ export default function LectureWatch() {
             last = null
             return
           }
-          const t = player.getCurrentTime()
+          const now = player.getCurrentTime()
           const rate = player.getPlaybackRate?.() || 1
           // 정상 재생 구간만 누적 (앞으로 크게 건너뛴 경우 제외)
-          if (last !== null && t > last && t - last <= TICK * rate + 1.5) {
-            watchedRef.current += t - last
+          if (last !== null && now > last && now - last <= TICK * rate + 1.5) {
+            watchedRef.current += now - last
             setWatched(watchedRef.current)
           }
-          last = t
+          last = now
           const d = player.getDuration()
           if (d > 0 && watchedRef.current >= d * COMPLETE_RATIO) markDone()
         }, TICK * 1000)
@@ -124,9 +125,9 @@ export default function LectureWatch() {
   if (state === null) {
     return (
       <div className="card text-center">
-        <p className="font-semibold">강의를 찾을 수 없거나 볼 권한이 없습니다.</p>
+        <p className="font-semibold">{t("강의를 찾을 수 없거나 볼 권한이 없습니다.")}</p>
         <ErrorBox error={error} />
-        <Link to="/my" className="btn-secondary mt-4">내 강의실</Link>
+        <Link to="/my" className="btn-secondary mt-4">{t("내 강의실")}</Link>
       </div>
     )
   }
@@ -141,15 +142,15 @@ export default function LectureWatch() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link to={`/learn/${lecture.course_id}`} className="text-sm text-slate-500 hover:underline">← {course?.title ?? '강의실'}</Link>
+      <Link to={`/learn/${lecture.course_id}`} className="text-sm text-slate-500 hover:underline">← {course?.title ?? t("강의실")}</Link>
 
       <h1 className="mt-2 text-xl font-bold text-slate-900 sm:text-2xl">
-        <span className="mr-2 text-blue-800">{lecture.week}주차</span>
+        <span className="mr-2 text-blue-800">{t("{week}주차", { week: lecture.week })}</span>
         {lecture.title}
       </h1>
 
       <div className="mt-4 aspect-video w-full overflow-hidden rounded-xl bg-black" ref={playerBox}>
-        {!videoId && <p className="p-6 text-white">영상 주소가 올바르지 않습니다. 교수자에게 문의하세요.</p>}
+        {!videoId && <p className="p-6 text-white">{t("영상 주소가 올바르지 않습니다. 교수자에게 문의하세요.")}</p>}
       </div>
 
       <ErrorBox error={error} />
@@ -157,12 +158,12 @@ export default function LectureWatch() {
       <div className="card mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex-1">
           {done ? (
-            <p className="font-semibold text-green-700">✓ 시청 완료된 강의입니다.</p>
+            <p className="font-semibold text-green-700">{t("✓ 시청 완료된 강의입니다.")}</p>
           ) : (
             <>
               <p className="text-sm text-slate-700">
-                이번 시청 <b>{pct}%</b>
-                <span className="text-slate-400"> · 90% 이상 시청하면 자동으로 완료 처리됩니다.</span>
+                {t("이번 시청")} <b>{pct}%</b>
+                <span className="text-slate-400"> {t("· 90% 이상 시청하면 자동으로 완료 처리됩니다.")}</span>
               </p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full bg-blue-600" style={{ width: `${Math.min(100, (pct / 90) * 100)}%` }} />
@@ -171,9 +172,9 @@ export default function LectureWatch() {
           )}
         </div>
         {done ? (
-          <button className="text-xs text-slate-400 hover:underline" onClick={unmarkDone}>완료 취소</button>
+          <button className="text-xs text-slate-400 hover:underline" onClick={unmarkDone}>{t("완료 취소")}</button>
         ) : (
-          <button className="btn-secondary" onClick={markDone}>시청 완료로 표시</button>
+          <button className="btn-secondary" onClick={markDone}>{t("시청 완료로 표시")}</button>
         )}
       </div>
 
@@ -183,10 +184,10 @@ export default function LectureWatch() {
 
       <div className="mt-6 flex justify-between gap-2">
         {prev ? (
-          <Link to={`/lectures/${prev.id}`} className="btn-secondary max-w-[48%] truncate">← {prev.week}주차 {prev.title}</Link>
+          <Link to={`/lectures/${prev.id}`} className="btn-secondary max-w-[48%] truncate">← {t("{week}주차", { week: prev.week })} {prev.title}</Link>
         ) : <span />}
         {next && (
-          <Link to={`/lectures/${next.id}`} className="btn-primary max-w-[48%] truncate">{next.week}주차 {next.title} →</Link>
+          <Link to={`/lectures/${next.id}`} className="btn-primary max-w-[48%] truncate">{t("{week}주차", { week: next.week })} {next.title} →</Link>
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Empty, ErrorBox, Loading } from '../../components/ui'
+import { t } from '../../i18n'
 
 // 교수자: 수강생별 진도율·과제·퀴즈 점수 한눈에 보기
 export default function Gradebook({ courseId }) {
@@ -38,23 +39,23 @@ export default function Gradebook({ courseId }) {
 
   if (!data) return <Loading />
   const { students, lectureCount, assignments, quizzes, progress, subs, attempts } = data
-  if (students.length === 0) return <Empty>아직 수강생이 없습니다.</Empty>
+  if (students.length === 0) return <Empty>{t("아직 수강생이 없습니다.")}</Empty>
 
   const maxTotal = assignments.reduce((s, a) => s + a.max_score, 0) + quizzes.reduce((s, q) => s + q.max, 0)
 
   return (
     <div className="space-y-2">
       <ErrorBox error={error} />
-      <p className="text-sm text-slate-500">수강생 {students.length}명 · 과제 {assignments.length}개 · 퀴즈 {quizzes.length}개 · 강의 {lectureCount}개</p>
+      <p className="text-sm text-slate-500">{t("수강생 {students}명 · 과제 {assignments}개 · 퀴즈 {quizzes}개 · 강의 {lectures}개", { students: students.length, assignments: assignments.length, quizzes: quizzes.length, lectures: lectureCount })}</p>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
-              <th className="sticky left-0 bg-slate-50 px-4 py-2">학생</th>
-              <th className="px-3 py-2">진도율</th>
+              <th className="sticky left-0 bg-slate-50 px-4 py-2">{t("학생")}</th>
+              <th className="px-3 py-2">{t("진도율")}</th>
               {assignments.map((a) => <th key={`a${a.id}`} className="px-3 py-2 whitespace-nowrap">📝 {a.title}<br /><span className="font-normal">/{a.max_score}</span></th>)}
               {quizzes.map((q) => <th key={`q${q.id}`} className="px-3 py-2 whitespace-nowrap">✅ {q.title}<br /><span className="font-normal">/{q.max}</span></th>)}
-              <th className="px-3 py-2">합계</th>
+              <th className="px-3 py-2">{t("합계")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -65,7 +66,7 @@ export default function Gradebook({ courseId }) {
               const aCells = assignments.map((a) => {
                 const x = subs.find((r) => r.assignment_id === a.id && r.student_id === s.student_id)
                 if (x?.score != null) sum += x.score
-                return <td key={`a${a.id}`} className="px-3 py-2">{!x ? <span className="text-slate-300">-</span> : x.score ?? <span className="text-amber-600">채점 전</span>}</td>
+                return <td key={`a${a.id}`} className="px-3 py-2">{!x ? <span className="text-slate-300">-</span> : x.score ?? <span className="text-amber-600">{t("채점 전")}</span>}</td>
               })
               const qCells = quizzes.map((q) => {
                 const x = attempts.find((r) => r.quiz_id === q.id && r.student_id === s.student_id)
@@ -85,7 +86,7 @@ export default function Gradebook({ courseId }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-400">"-" 는 미제출·미응시입니다.</p>
+      <p className="text-xs text-slate-400">{t("\"-\" 는 미제출·미응시입니다.")}</p>
     </div>
   )
 }

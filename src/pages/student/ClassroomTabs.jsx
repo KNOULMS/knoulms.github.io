@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { Empty, ErrorBox, Loading, formatDateTime } from '../../components/ui'
+import { t } from '../../i18n'
 
 // 강의실 > 과제 탭
 export function AssignmentList({ courseId }) {
@@ -28,23 +29,23 @@ export function AssignmentList({ courseId }) {
     <div className="space-y-2">
       <ErrorBox error={error} />
       {list.length === 0 ? (
-        <Empty>등록된 과제가 없습니다.</Empty>
+        <Empty>{t("등록된 과제가 없습니다.")}</Empty>
       ) : (
         list.map((a) => {
           const s = a.submissions?.[0]
           const overdue = a.due_at && new Date() > new Date(a.due_at)
           const badge = !s
             ? overdue
-              ? ['마감', 'bg-red-50 text-red-700']
-              : ['미제출', 'bg-slate-100 text-slate-600']
+              ? [t("마감"), 'bg-red-50 text-red-700']
+              : [t("미제출"), 'bg-slate-100 text-slate-600']
             : s.score !== null
-              ? [`${s.score}/${a.max_score}점`, 'bg-green-50 text-green-700']
-              : ['제출 완료', 'bg-blue-50 text-blue-700']
+              ? [t("{score}/{max_score}점", { score: s.score, max_score: a.max_score }), 'bg-green-50 text-green-700']
+              : [t("제출 완료"), 'bg-blue-50 text-blue-700']
           return (
             <Link key={a.id} to={`/assignments/${a.id}`} className="card flex items-center gap-3 p-4 transition hover:border-blue-300">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{a.title}</p>
-                <p className="text-xs text-slate-500">마감 {a.due_at ? formatDateTime(a.due_at) : '없음'}</p>
+                <p className="text-xs text-slate-500">{t("마감 {due}", { due: a.due_at ? formatDateTime(a.due_at) : t("없음") })}</p>
               </div>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${badge[1]}`}>{badge[0]}</span>
             </Link>
@@ -80,7 +81,7 @@ export function QuizList({ courseId }) {
     <div className="space-y-2">
       <ErrorBox error={error} />
       {visible.length === 0 ? (
-        <Empty>등록된 퀴즈가 없습니다.</Empty>
+        <Empty>{t("등록된 퀴즈가 없습니다.")}</Empty>
       ) : (
         visible.map((q) => {
           const at = q.quiz_attempts?.[0]
@@ -88,14 +89,14 @@ export function QuizList({ courseId }) {
             <Link key={q.id} to={`/quizzes/${q.id}`} className="card flex items-center gap-3 p-4 transition hover:border-blue-300">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{q.title}</p>
-                <p className="text-xs text-slate-500">{q.quiz_questions?.[0]?.count ?? 0}문항</p>
+                <p className="text-xs text-slate-500">{t("{n}문항", { n: q.quiz_questions?.[0]?.count ?? 0 })}</p>
               </div>
               {at ? (
                 <span className="shrink-0 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                  {at.score}/{at.max_score}점
+                  {t("{score}/{max_score}점", { score: at.score, max_score: at.max_score })}
                 </span>
               ) : (
-                <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">응시하기</span>
+                <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{t("응시하기")}</span>
               )}
             </Link>
           )

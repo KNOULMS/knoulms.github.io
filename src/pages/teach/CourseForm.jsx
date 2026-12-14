@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { ErrorBox } from '../../components/ui'
+import { t } from '../../i18n'
 
 // 강좌 생성(course 없음) / 수정(course 있음) 겸용 폼
 export default function CourseForm({ course, onSaved }) {
@@ -37,18 +38,18 @@ export default function CourseForm({ course, onSaved }) {
   return (
     <form onSubmit={submit} className="card space-y-4">
       <div>
-        <label className="label" htmlFor="title">강좌명</label>
+        <label className="label" htmlFor="title">{t("강좌명")}</label>
         <input id="title" className="input" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div>
-        <label className="label" htmlFor="desc">강좌 소개</label>
+        <label className="label" htmlFor="desc">{t("강좌 소개")}</label>
         <textarea id="desc" className="input min-h-32" value={description} onChange={(e) => setDescription(e.target.value)}
-          placeholder="학습 목표, 대상, 진행 방식 등을 적어주세요." />
+          placeholder={t("학습 목표, 대상, 진행 방식 등을 적어주세요.")} />
       </div>
       <ErrorBox error={error} />
-      {saved && <p className="text-sm text-green-700">저장되었습니다.</p>}
+      {saved && <p className="text-sm text-green-700">{t("저장되었습니다.")}</p>}
       <button className="btn-primary" disabled={busy}>
-        {busy ? '저장 중…' : course ? '변경 내용 저장' : '강좌 만들기'}
+        {busy ? t("저장 중…") : course ? t("변경 내용 저장") : t("강좌 만들기")}
       </button>
     </form>
   )
@@ -57,9 +58,9 @@ export default function CourseForm({ course, onSaved }) {
 export function CourseNew() {
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="page-title">새 강좌 만들기</h1>
+      <h1 className="page-title">{t("새 강좌 만들기")}</h1>
       <CourseForm />
-      <p className="mt-4 text-xs text-slate-400">만든 뒤 바로 주차별 강의를 등록할 수 있습니다. 학생 공개는 관리자 승인 후입니다.</p>
+      <p className="mt-4 text-xs text-slate-400">{t("만든 뒤 바로 주차별 강의를 등록할 수 있습니다. 학생 공개는 관리자 승인 후입니다.")}</p>
     </div>
   )
 }

@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { Empty, ErrorBox, Loading } from '../../components/ui'
 import ProgressBar from '../../components/ProgressBar'
+import { t } from '../../i18n'
 
 // 학생: 내 성적·진도 (F8)
 export default function Grades() {
@@ -57,12 +58,12 @@ export default function Grades() {
 
   return (
     <div>
-      <h1 className="page-title">내 성적</h1>
+      <h1 className="page-title">{t("내 성적")}</h1>
       <ErrorBox error={error} />
       {!courses ? (
         <Loading />
       ) : courses.length === 0 ? (
-        <Empty>수강 중인 강좌가 없습니다.</Empty>
+        <Empty>{t("수강 중인 강좌가 없습니다.")}</Empty>
       ) : (
         <div className="space-y-6">
           {courses.map((c) => (
@@ -71,7 +72,7 @@ export default function Grades() {
                 <div className="flex-1">
                   <Link to={`/learn/${c.id}`} className="text-lg font-bold hover:underline">{c.title}</Link>
                   <p className="mt-1 text-sm text-slate-500">
-                    현재 점수 <b className="text-xl text-blue-800">{c.score}</b> / {c.max}점
+                    {t("현재 점수")} <b className="text-xl text-blue-800">{c.score}</b> / {t("{n}점", { n: c.max })}
                   </p>
                 </div>
                 <ProgressBar done={c.done} total={c.total} className="w-full sm:w-64" />
@@ -79,9 +80,9 @@ export default function Grades() {
 
               <div className="mt-4 grid gap-4 md:grid-cols-2">
                 <div>
-                  <h3 className="mb-2 text-sm font-semibold text-slate-600">과제</h3>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-600">{t("과제")}</h3>
                   {c.assignments.length === 0 ? (
-                    <p className="text-sm text-slate-400">과제 없음</p>
+                    <p className="text-sm text-slate-400">{t("과제 없음")}</p>
                   ) : (
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
                       {c.assignments.map((a) => (
@@ -89,8 +90,8 @@ export default function Grades() {
                           <div className="flex items-center gap-2">
                             <Link to={`/assignments/${a.id}`} className="min-w-0 flex-1 truncate hover:underline">{a.title}</Link>
                             <span className="shrink-0 font-medium">
-                              {!a.sub ? <span className="text-slate-400">미제출</span>
-                                : a.sub.score === null ? <span className="text-amber-600">채점 전</span>
+                              {!a.sub ? <span className="text-slate-400">{t("미제출")}</span>
+                                : a.sub.score === null ? <span className="text-amber-600">{t("채점 전")}</span>
                                 : `${a.sub.score} / ${a.max_score}`}
                             </span>
                           </div>
@@ -101,16 +102,16 @@ export default function Grades() {
                   )}
                 </div>
                 <div>
-                  <h3 className="mb-2 text-sm font-semibold text-slate-600">퀴즈</h3>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-600">{t("퀴즈")}</h3>
                   {c.quizzes.length === 0 ? (
-                    <p className="text-sm text-slate-400">퀴즈 없음</p>
+                    <p className="text-sm text-slate-400">{t("퀴즈 없음")}</p>
                   ) : (
                     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
                       {c.quizzes.map((q) => (
                         <li key={q.id} className="flex items-center gap-2 px-3 py-2">
                           <Link to={`/quizzes/${q.id}`} className="min-w-0 flex-1 truncate hover:underline">{q.title}</Link>
                           <span className="shrink-0 font-medium">
-                            {q.att ? `${q.att.score} / ${q.att.max_score}` : <span className="text-slate-400">미응시</span>}
+                            {q.att ? `${q.att.score} / ${q.att.max_score}` : <span className="text-slate-400">{t("미응시")}</span>}
                           </span>
                         </li>
                       ))}

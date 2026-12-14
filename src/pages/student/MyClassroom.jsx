@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { Empty, ErrorBox, Loading } from '../../components/ui'
 import ProgressBar from '../../components/ProgressBar'
+import { t } from '../../i18n'
 
 // 학생: 내 강의실 (수강 중인 강좌 + 진도율)
 export default function MyClassroom() {
@@ -35,21 +36,21 @@ export default function MyClassroom() {
 
   return (
     <div>
-      <h1 className="page-title">내 강의실</h1>
+      <h1 className="page-title">{t("내 강의실")}</h1>
       <ErrorBox error={error} />
       {!items ? (
         <Loading />
       ) : items.length === 0 ? (
         <Empty>
-          수강 중인 강좌가 없습니다.{' '}
-          <Link to="/courses" className="font-medium text-blue-700 hover:underline">강좌 목록</Link>에서 수강신청하세요.
+          {t("수강 중인 강좌가 없습니다.")}{' '}
+          <Link to="/courses" className="font-medium text-blue-700 hover:underline">{t("강좌 목록에서 수강신청하세요.")}</Link>
         </Empty>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((c) => (
             <Link key={c.id} to={`/learn/${c.id}`} className="card flex flex-col transition hover:border-blue-300 hover:shadow-md">
               <h2 className="font-semibold text-slate-900">{c.title}</h2>
-              <p className="mt-1 flex-1 text-xs text-slate-500">{c.instructor?.name} 교수</p>
+              <p className="mt-1 flex-1 text-xs text-slate-500">{t("{name} 교수", { name: c.instructor?.name ?? "" })}</p>
               <ProgressBar done={c.done} total={c.total} className="mt-4" />
             </Link>
           ))}

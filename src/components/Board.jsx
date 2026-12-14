@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, ROLE_LABEL } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { Empty, ErrorBox, Loading, formatDateTime } from './ui'
+import { t } from '../i18n'
 
 // 강좌 질문 게시판 (F7). canModerate=true 이면 교수자: 모든 글·댓글 삭제 가능
 export default function Board({ courseId, canModerate = false }) {
@@ -34,12 +35,12 @@ export default function Board({ courseId, canModerate = false }) {
       {writing ? (
         <PostForm courseId={courseId} onDone={(id) => { setWriting(false); if (id) setOpenId(id); else load() }} />
       ) : (
-        <button className="btn-primary" onClick={() => setWriting(true)}>+ 질문하기</button>
+        <button className="btn-primary" onClick={() => setWriting(true)}>{t("+ 질문하기")}</button>
       )}
       {!posts ? (
         <Loading />
       ) : posts.length === 0 ? (
-        <Empty>아직 질문이 없습니다. 궁금한 점을 남겨보세요.</Empty>
+        <Empty>{t("아직 질문이 없습니다. 궁금한 점을 남겨보세요.")}</Empty>
       ) : (
         <ul className="card divide-y divide-slate-100 p-0">
           {posts.map((p) => (
@@ -53,7 +54,7 @@ export default function Board({ courseId, canModerate = false }) {
                   </span>
                 </span>
                 <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">
-                  댓글 {p.comments?.[0]?.count ?? 0}
+                  {t("댓글 {n}", { n: p.comments?.[0]?.count ?? 0 })}
                 </span>
               </button>
             </li>
@@ -89,12 +90,12 @@ function PostForm({ courseId, post, onDone }) {
 
   return (
     <form onSubmit={save} className="card space-y-3">
-      <input className="input" required placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <textarea className="input min-h-32" required placeholder="질문 내용" value={content} onChange={(e) => setContent(e.target.value)} />
+      <input className="input" required placeholder={t("제목")} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <textarea className="input min-h-32" required placeholder={t("질문 내용")} value={content} onChange={(e) => setContent(e.target.value)} />
       <ErrorBox error={error} />
       <div className="flex gap-2">
-        <button className="btn-primary">{post ? '수정 저장' : '등록'}</button>
-        <button type="button" className="btn-secondary" onClick={() => onDone(post?.id ?? null)}>취소</button>
+        <button className="btn-primary">{post ? t("수정 저장") : t("등록")}</button>
+        <button type="button" className="btn-secondary" onClick={() => onDone(post?.id ?? null)}>{t("취소")}</button>
       </div>
     </form>
   )
@@ -131,21 +132,21 @@ function PostView({ postId, canModerate, onBack }) {
   }
 
   const removePost = async () => {
-    if (!confirm('글을 삭제할까요? 댓글도 함께 삭제됩니다.')) return
+    if (!confirm(t("글을 삭제할까요? 댓글도 함께 삭제됩니다."))) return
     const { error } = await supabase.from('posts').delete().eq('id', postId)
     if (error) return setError(error)
     onBack()
   }
 
   const removeComment = async (c) => {
-    if (!confirm('댓글을 삭제할까요?')) return
+    if (!confirm(t("댓글을 삭제할까요?"))) return
     const { error } = await supabase.from('comments').delete().eq('id', c.id)
     if (error) return setError(error)
     load()
   }
 
   if (post === undefined) return <Loading />
-  if (!post) return <p className="card">글을 찾을 수 없습니다. <button className="text-blue-700" onClick={onBack}>목록</button></p>
+  if (!post) return <p className="card">{t("글을 찾을 수 없습니다.")} <button className="text-blue-700" onClick={onBack}>{t("목록")}</button></p>
   if (editing) return <PostForm courseId={post.course_id} post={post} onDone={() => { setEditing(false); load() }} />
 
   const Name = ({ a }) => (
@@ -159,32 +160,32 @@ function PostView({ postId, canModerate, onBack }) {
 
   return (
     <div className="space-y-4">
-      <button className="text-sm text-slate-500 hover:underline" onClick={onBack}>← 질문 목록</button>
+      <button className="text-sm text-slate-500 hover:underline" onClick={onBack}>{t("← 질문 목록")}</button>
       <ErrorBox error={error} />
       <article className="card">
         <h2 className="text-lg font-bold">{post.title}</h2>
         <p className="mt-1 text-xs text-slate-400"><Name a={post.author} /> · {formatDateTime(post.created_at)}</p>
         <p className="mt-4 whitespace-pre-wrap text-slate-700">{post.content}</p>
         <div className="mt-4 flex gap-3 text-xs">
-          {post.author_id === user.id && <button className="text-slate-600 hover:underline" onClick={() => setEditing(true)}>수정</button>}
-          {(post.author_id === user.id || canModerate) && <button className="text-red-600 hover:underline" onClick={removePost}>삭제</button>}
+          {post.author_id === user.id && <button className="text-slate-600 hover:underline" onClick={() => setEditing(true)}>{t("수정")}</button>}
+          {(post.author_id === user.id || canModerate) && <button className="text-red-600 hover:underline" onClick={removePost}>{t("삭제")}</button>}
         </div>
       </article>
 
       <section className="card space-y-3">
-        <h3 className="font-semibold">댓글 {post.comments.length}</h3>
+        <h3 className="font-semibold">{t("댓글 {n}", { n: post.comments.length })}</h3>
         {post.comments.map((c) => (
           <div key={c.id} className="rounded-lg bg-slate-50 p-3">
             <p className="text-xs text-slate-400"><Name a={c.author} /> · {formatDateTime(c.created_at)}</p>
             <p className="mt-1 whitespace-pre-wrap text-sm">{c.content}</p>
             {(c.author_id === user.id || canModerate) && (
-              <button className="mt-1 text-xs text-red-600 hover:underline" onClick={() => removeComment(c)}>삭제</button>
+              <button className="mt-1 text-xs text-red-600 hover:underline" onClick={() => removeComment(c)}>{t("삭제")}</button>
             )}
           </div>
         ))}
         <form onSubmit={addComment} className="flex gap-2">
-          <input className="input" required placeholder="댓글을 입력하세요" value={comment} onChange={(e) => setComment(e.target.value)} />
-          <button className="btn-primary shrink-0">등록</button>
+          <input className="input" required placeholder={t("댓글을 입력하세요")} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <button className="btn-primary shrink-0">{t("등록")}</button>
         </form>
       </section>
     </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Empty, ErrorBox, Loading, formatDateTime } from '../../components/ui'
+import { t } from '../../i18n'
 
 // 교수자: 퀴즈 목록 (F6)
 export default function QuizManager({ courseId }) {
@@ -36,7 +37,7 @@ export default function QuizManager({ courseId }) {
   }
 
   const remove = async (q) => {
-    if (!confirm(`"${q.title}" 퀴즈를 삭제할까요? 문항과 학생 응시 결과가 모두 삭제됩니다.`)) return
+    if (!confirm(t("\"{title}\" 퀴즈를 삭제할까요? 문항과 학생 응시 결과가 모두 삭제됩니다.", { title: q.title }))) return
     const { error } = await supabase.from('quizzes').delete().eq('id', q.id)
     if (error) return setError(error)
     load()
@@ -48,13 +49,13 @@ export default function QuizManager({ courseId }) {
     <div className="space-y-4">
       <ErrorBox error={error} />
       <form onSubmit={create} className="flex max-w-xl gap-2">
-        <input className="input" required placeholder="새 퀴즈 제목 (예: 1주차 확인 퀴즈)" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-        <button className="btn-primary shrink-0">+ 만들기</button>
+        <input className="input" required placeholder={t("새 퀴즈 제목 (예: 1주차 확인 퀴즈)")} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+        <button className="btn-primary shrink-0">{t("+ 만들기")}</button>
       </form>
       {!list ? (
         <Loading />
       ) : list.length === 0 ? (
-        <Empty>등록된 퀴즈가 없습니다.</Empty>
+        <Empty>{t("등록된 퀴즈가 없습니다.")}</Empty>
       ) : (
         <ul className="space-y-2">
           {list.map((q) => (
@@ -62,13 +63,13 @@ export default function QuizManager({ courseId }) {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{q.title}</p>
                 <p className="text-xs text-slate-500">
-                  문항 {q.quiz_questions?.[0]?.count ?? 0}개 · 응시 {q.quiz_attempts?.[0]?.count ?? 0}명
-                  {(q.quiz_questions?.[0]?.count ?? 0) === 0 && ' · 문항이 없으면 학생에게 보이지 않습니다'}
+                  {t("문항 {questions}개 · 응시 {attempts}명", { questions: q.quiz_questions?.[0]?.count ?? 0, attempts: q.quiz_attempts?.[0]?.count ?? 0 })}
+                  {(q.quiz_questions?.[0]?.count ?? 0) === 0 && t(" · 문항이 없으면 학생에게 보이지 않습니다")}
                 </p>
               </div>
               <div className="flex shrink-0 gap-1">
-                <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => setOpen(q)}>문항·결과</button>
-                <button className="rounded-lg px-3 py-1.5 text-xs text-red-600 hover:bg-red-50" onClick={() => remove(q)}>삭제</button>
+                <button className="btn-primary px-3 py-1.5 text-xs" onClick={() => setOpen(q)}>{t("문항·결과")}</button>
+                <button className="rounded-lg px-3 py-1.5 text-xs text-red-600 hover:bg-red-50" onClick={() => remove(q)}>{t("삭제")}</button>
               </div>
             </li>
           ))}
@@ -111,15 +112,15 @@ function QuizEditor({ quiz, onBack }) {
     e.preventDefault()
     const { error } = await supabase.from('quizzes').update({ title: info.title.trim(), description: info.description.trim() }).eq('id', quiz.id)
     if (error) return setError(error)
-    setMsg('퀴즈 정보가 저장되었습니다.')
+    setMsg(t("퀴즈 정보가 저장되었습니다."))
     setTimeout(() => setMsg(''), 2000)
   }
 
   const saveQuestion = async (e) => {
     e.preventDefault()
     const options = form.options.map((o) => o.trim())
-    if (options.length < 2 || options.some((o) => !o)) return setError({ message: '보기는 2개 이상, 빈칸 없이 입력하세요.' })
-    if (form.answer >= options.length) return setError({ message: '정답을 선택하세요.' })
+    if (options.length < 2 || options.some((o) => !o)) return setError({ message: t("보기는 2개 이상, 빈칸 없이 입력하세요.") })
+    if (form.answer >= options.length) return setError({ message: t("정답을 선택하세요.") })
     setError(null)
     const values = { question: form.question.trim(), options, points: Number(form.points) || 1 }
 
@@ -150,7 +151,7 @@ function QuizEditor({ quiz, onBack }) {
   }
 
   const removeQuestion = async (q) => {
-    if (!confirm('이 문항을 삭제할까요?')) return
+    if (!confirm(t("이 문항을 삭제할까요?"))) return
     const { error } = await supabase.from('quiz_questions').delete().eq('id', q.id)
     if (error) return setError(error)
     if (editingId === q.id) { setEditingId(null); setForm(EMPTY_Q) }
@@ -169,72 +170,72 @@ function QuizEditor({ quiz, onBack }) {
 
   return (
     <div className="space-y-6">
-      <button className="text-sm text-slate-500 hover:underline" onClick={onBack}>← 퀴즈 목록</button>
+      <button className="text-sm text-slate-500 hover:underline" onClick={onBack}>{t("← 퀴즈 목록")}</button>
       <ErrorBox error={error} />
 
       {attempts.length > 0 && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          이미 {attempts.length}명이 응시했습니다. 문항·정답을 바꿔도 기존 점수는 다시 계산되지 않습니다.
+          {t("이미 {n}명이 응시했습니다. 문항·정답을 바꿔도 기존 점수는 다시 계산되지 않습니다.", { n: attempts.length })}
         </p>
       )}
 
       <form onSubmit={saveInfo} className="card space-y-3">
         <div>
-          <label className="label">퀴즈 제목</label>
+          <label className="label">{t("퀴즈 제목")}</label>
           <input className="input" required value={info.title} onChange={(e) => setInfo({ ...info, title: e.target.value })} />
         </div>
         <div>
-          <label className="label">안내 (선택)</label>
+          <label className="label">{t("안내 (선택)")}</label>
           <textarea className="input min-h-16" value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
         </div>
         {msg && <p className="text-sm text-green-700">{msg}</p>}
-        <button className="btn-secondary">정보 저장</button>
+        <button className="btn-secondary">{t("정보 저장")}</button>
       </form>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <form onSubmit={saveQuestion} className="card h-fit space-y-3">
-          <h3 className="font-semibold">{editingId ? '문항 수정' : '문항 추가'} (객관식)</h3>
-          <textarea className="input min-h-20" required placeholder="문제" value={form.question}
+          <h3 className="font-semibold">{editingId ? t("문항 수정") : t("문항 추가")} {t("(객관식)")}</h3>
+          <textarea className="input min-h-20" required placeholder={t("문제")} value={form.question}
             onChange={(e) => setForm({ ...form, question: e.target.value })} />
-          <p className="text-xs text-slate-500">정답인 보기의 동그라미를 선택하세요.</p>
+          <p className="text-xs text-slate-500">{t("정답인 보기의 동그라미를 선택하세요.")}</p>
           {form.options.map((o, i) => (
             <div key={i} className="flex items-center gap-2">
               <input type="radio" name="answer" checked={Number(form.answer) === i} onChange={() => setForm({ ...form, answer: i })}
-                className="h-4 w-4 accent-blue-700" aria-label={`${i + 1}번 정답`} />
-              <input className="input" placeholder={`보기 ${i + 1}`} value={o} onChange={(e) => setOption(i, e.target.value)} />
+                className="h-4 w-4 accent-blue-700" aria-label={t("{n}번 정답", { n: i + 1 })} />
+              <input className="input" placeholder={t("보기 {n}", { n: i + 1 })} value={o} onChange={(e) => setOption(i, e.target.value)} />
               {form.options.length > 2 && (
-                <button type="button" className="px-2 text-slate-400 hover:text-red-600" onClick={() => delOption(i)} aria-label="보기 삭제">✕</button>
+                <button type="button" className="px-2 text-slate-400 hover:text-red-600" onClick={() => delOption(i)} aria-label={t("보기 삭제")}>✕</button>
               )}
             </div>
           ))}
           <div className="flex items-center justify-between">
             {form.options.length < 6 ? (
-              <button type="button" className="text-sm text-blue-700 hover:underline" onClick={addOption}>+ 보기 추가</button>
+              <button type="button" className="text-sm text-blue-700 hover:underline" onClick={addOption}>{t("+ 보기 추가")}</button>
             ) : <span />}
             <label className="flex items-center gap-2 text-sm">
-              배점
+              {t("배점")}
               <input type="number" min={1} className="input w-20" value={form.points} onChange={(e) => setForm({ ...form, points: e.target.value })} />
             </label>
           </div>
           <div className="flex gap-2">
-            <button className="btn-primary">{editingId ? '수정 저장' : '문항 추가'}</button>
-            {editingId && <button type="button" className="btn-secondary" onClick={() => { setEditingId(null); setForm(EMPTY_Q) }}>취소</button>}
+            <button className="btn-primary">{editingId ? t("수정 저장") : t("문항 추가")}</button>
+            {editingId && <button type="button" className="btn-secondary" onClick={() => { setEditingId(null); setForm(EMPTY_Q) }}>{t("취소")}</button>}
           </div>
         </form>
 
         <div className="space-y-3">
-          <h3 className="font-semibold">문항 {questions?.length ?? 0}개 · 총 {totalPoints}점</h3>
+          <h3 className="font-semibold">{t("문항 {n}개 · 총 {total}점", { n: questions?.length ?? 0, total: totalPoints })}</h3>
           {!questions ? (
             <Loading />
           ) : questions.length === 0 ? (
-            <Empty>문항을 추가하세요.</Empty>
+            <Empty>{t("문항을 추가하세요.")}</Empty>
           ) : (
             questions.map((q, n) => (
               <div key={q.id} className={`card p-4 ${editingId === q.id ? 'border-blue-400' : ''}`}>
                 <div className="flex gap-2">
-                  <p className="flex-1 whitespace-pre-wrap font-medium">{n + 1}. {q.question} <span className="text-xs text-slate-400">({q.points}점)</span></p>
-                  <button className="text-xs text-slate-500 hover:underline" onClick={() => startEdit(q)}>수정</button>
-                  <button className="text-xs text-red-600 hover:underline" onClick={() => removeQuestion(q)}>삭제</button>
+                  <p className="flex-1 whitespace-pre-wrap font-medium">{n + 1}. {q.question} <span className="text-xs text-slate-400">{t("({points}점)", { points: q.points })}</span></p>
+                  <button className="text-xs text-slate-500 hover:underline" onClick={() => startEdit(q)}>{t("수정")}</button>
+                  <button className="text-xs text-red-600 hover:underline" onClick={() => removeQuestion(q)}>{t("삭제")}</button>
                 </div>
                 <ol className="mt-2 space-y-1 text-sm">
                   {q.options.map((o, i) => (
@@ -250,14 +251,14 @@ function QuizEditor({ quiz, onBack }) {
       </div>
 
       <div>
-        <h3 className="mb-2 font-semibold">응시 결과 ({attempts.length}명)</h3>
+        <h3 className="mb-2 font-semibold">{t("응시 결과 ({n}명)", { n: attempts.length })}</h3>
         {attempts.length === 0 ? (
-          <Empty>아직 응시한 학생이 없습니다.</Empty>
+          <Empty>{t("아직 응시한 학생이 없습니다.")}</Empty>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full min-w-[420px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
-                <tr><th className="px-4 py-2">학생</th><th className="px-4 py-2">점수</th><th className="px-4 py-2">응시 일시</th></tr>
+                <tr><th className="px-4 py-2">{t("학생")}</th><th className="px-4 py-2">{t("점수")}</th><th className="px-4 py-2">{t("응시 일시")}</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {attempts.map((a) => (

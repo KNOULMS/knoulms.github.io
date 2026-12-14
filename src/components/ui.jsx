@@ -1,9 +1,10 @@
+import { t, currentLocale } from '../i18n'
 // 여러 화면에서 함께 쓰는 작은 UI 조각들
 
 export const COURSE_STATUS = {
-  pending: { label: '승인 대기', cls: 'bg-amber-50 text-amber-700' },
-  approved: { label: '공개', cls: 'bg-green-50 text-green-700' },
-  rejected: { label: '반려', cls: 'bg-red-50 text-red-700' },
+  pending: { get label() { return t('승인 대기') }, cls: 'bg-amber-50 text-amber-700' },
+  approved: { get label() { return t('공개') }, cls: 'bg-green-50 text-green-700' },
+  rejected: { get label() { return t('반려') }, cls: 'bg-red-50 text-red-700' },
 }
 
 export function StatusBadge({ status }) {
@@ -12,7 +13,7 @@ export function StatusBadge({ status }) {
 }
 
 export function Loading() {
-  return <p className="py-10 text-center text-slate-500">불러오는 중…</p>
+  return <p className="py-10 text-center text-slate-500">{t("불러오는 중…")}</p>
 }
 
 export function ErrorBox({ error }) {
@@ -26,10 +27,10 @@ export function Empty({ children }) {
 
 export function formatDate(v) {
   if (!v) return '-'
-  return new Date(v).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' })
+  return new Date(v).toLocaleDateString(currentLocale(), { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
 export function formatDateTime(v) {
   if (!v) return '-'
-  return new Date(v).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+  return new Date(v).toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })
 }

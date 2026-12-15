@@ -303,6 +303,7 @@ export default {
   '사진을 읽지 못했습니다. 다른 사진을 골라 주세요.': ['Could not read the photo. Please choose another one.', '无法读取照片，请选择其他照片。', '写真を読み込めませんでした。別の写真を選んでください。'],
   '프로필 사진을 지울까요?': ['Remove your profile photo?', '要删除头像吗？', 'プロフィール写真を削除しますか？'],
   '사진을 지웠습니다.': ['Photo removed.', '照片已删除。', '写真を削除しました。'],
+  '수강 중 {n}개': ['{n} enrolled', '在修 {n} 门', '受講中 {n}件'],
   '피지컬AI학과': ['Physical AI', '物理人工智能系', 'フィジカルAI学科'],
   '기타 학과': ['Other', '其他院系', 'その他の学科'],
   '이 학과에 개설된 강좌가 아직 없습니다.': ['No courses in this department yet.', '该院系暂未开设课程。', 'この学科の講座はまだありません。'],

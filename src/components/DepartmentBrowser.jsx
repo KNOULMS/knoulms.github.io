@@ -3,23 +3,9 @@ import { Link } from 'react-router-dom'
 import { groupByDepartment } from '../lib/departments'
 import { PlayIcon, Thumb } from './LecturePreview'
 import { t } from '../i18n'
+import Avatar from './Avatar'
 
 const AUTO_MS = 5000
-const AVATAR_TONES = [
-  'from-blue-700 to-sky-500',
-  'from-blue-900 to-blue-600',
-  'from-sky-600 to-sky-400',
-  'from-blue-800 to-sky-500',
-]
-
-function Avatar({ name, className = '' }) {
-  const n = [...(name ?? '')].reduce((s, ch) => s + ch.charCodeAt(0), 0)
-  return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold text-white shadow-inner ${AVATAR_TONES[n % AVATAR_TONES.length]} ${className}`} aria-hidden="true">
-      {[...(name || '?')][0]}
-    </span>
-  )
-}
 
 const lectureCount = (c) => (Array.isArray(c.lectures) ? (c.lectures[0]?.count ?? c.lectures.length) : 0)
 const firstLecture = (c) => (Array.isArray(c.lectures) && c.lectures[0]?.id ? c.lectures[0] : null)
@@ -120,7 +106,7 @@ export default function DepartmentBrowser({ courses, enrolled, onPreview }) {
                     >
                       <span className="text-xs text-slate-500">{p.courses.length > 1 ? t("강좌 {n}개", { n: p.courses.length }) : t("강의 {n}개", { n: lectureCount(c) })}</span>
                       <span className="mt-0.5 line-clamp-2 min-h-10 text-sm leading-5 font-bold text-slate-900">{c.title}</span>
-                      <Avatar name={p.name} className="mt-3 h-16 w-16 text-2xl" />
+                      <Avatar name={p.name} src={p.avatar} className="mt-3 h-16 w-16 text-2xl" />
                       <span className="mt-2 text-sm font-semibold text-slate-700">{p.name}</span>
                     </button>
                   </li>
@@ -145,7 +131,7 @@ function FeaturedProfessor({ dept, prof, enrolled, onPreview }) {
           <p className="text-sm text-slate-500">{dept.college ? `${t(dept.college)} · ${t(dept.name)}` : t(dept.name)}</p>
           <h3 className="mt-2 text-2xl leading-tight font-bold text-slate-900 sm:text-[28px]">{t("{name} 교수", { name: prof.name })}</h3>
         </div>
-        <Avatar name={prof.name} className="h-20 w-20 text-3xl ring-4 ring-white sm:h-24 sm:w-24 sm:text-4xl" />
+        <Avatar name={prof.name} src={prof.avatar} className="h-20 w-20 text-3xl ring-4 ring-white sm:h-24 sm:w-24 sm:text-4xl" />
       </div>
 
       <ul className="relative mt-5 space-y-2">

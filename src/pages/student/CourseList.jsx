@@ -12,12 +12,15 @@ const FIELDS = 'id, title, description, created_at, instructor_id, instructor:pr
 // 공개(승인)된 강좌 목록. 학과 항목이 아직 없으면(SQL 미실행) 학과 없이 조회
 async function loadCourses() {
   const run = (fields) => supabase.from('courses').select(fields).eq('status', 'approved').order('created_at', { ascending: false })
-  let r = await run(`${FIELDS}, department`)
+  // 사진·학과 SQL 실행 여부에 따라 되는 조합으로 조회
+  let r = await run(`${FIELDS.replace('profiles(name)', 'profiles(name, avatar_url)')}, department`)
+  if (r.error && /avatar_url/.test(r.error.message ?? '')) r = await run(`${FIELDS}, department`)
   if (r.error && /department/.test(r.error.message ?? '')) r = await run(FIELDS)
   if (r.error) return { data: null, error: r.error }
   const data = r.data.map((c) => ({
     ...c,
     instructor_name: c.instructor?.name ?? '',
+    instructor_avatar: c.instructor?.avatar_url ?? null,
     lectures: [...(c.lectures ?? [])].sort((a, b) => a.week - b.week || a.sort_order - b.sort_order || a.id - b.id),
   }))
   return { data, error: null }

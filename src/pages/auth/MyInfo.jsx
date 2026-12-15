@@ -2,6 +2,65 @@ import { useEffect, useState } from 'react'
 import { supabase, ROLE_LABEL } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { t } from '../../i18n'
+import Avatar from '../../components/Avatar'
+import { removeAvatar, uploadAvatar } from '../../lib/avatar'
+
+// 프로필 사진 올리기·바꾸기·지우기
+function AvatarCard({ user, profile, refreshProfile }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+
+  const pick = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!/^image\//.test(file.type)) return setMsg({ ok: false, text: t("이미지 파일만 올릴 수 있습니다.") })
+    if (file.size > 10 * 1024 * 1024) return setMsg({ ok: false, text: t("10MB 이하 사진을 골라 주세요.") })
+    setBusy(true)
+    setMsg(null)
+    try {
+      await uploadAvatar(user.id, file)
+      await refreshProfile()
+      setMsg({ ok: true, text: t("사진이 저장되었습니다.") })
+    } catch (err) {
+      setMsg({ ok: false, text: err.message === 'image' ? t("사진을 읽지 못했습니다. 다른 사진을 골라 주세요.") : err.message })
+    }
+    setBusy(false)
+  }
+
+  const remove = async () => {
+    if (!confirm(t("프로필 사진을 지울까요?"))) return
+    setBusy(true)
+    try {
+      await removeAvatar(user.id)
+      await refreshProfile()
+      setMsg({ ok: true, text: t("사진을 지웠습니다.") })
+    } catch (err) {
+      setMsg({ ok: false, text: err.message })
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="card">
+      <h2 className="font-semibold">{t("프로필 사진")}</h2>
+      <p className="mt-1 text-xs text-slate-500">{t("강좌 목록의 교수 소개 카드에 표시됩니다. 사진 가운데를 기준으로 정사각형으로 잘라 저장합니다.")}</p>
+      <div className="mt-4 flex items-center gap-5">
+        <Avatar name={profile.name} src={profile.avatar_url} className="h-24 w-24 text-4xl ring-4 ring-blue-50" />
+        <div className="flex flex-wrap gap-2">
+          <label className={`btn-primary cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+            {busy ? t("저장 중…") : profile.avatar_url ? t("사진 바꾸기") : t("사진 올리기")}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={pick} disabled={busy} />
+          </label>
+          {profile.avatar_url && (
+            <button type="button" className="btn-ghost text-red-600" onClick={remove} disabled={busy}>{t("사진 지우기")}</button>
+          )}
+        </div>
+      </div>
+      {msg && <p className={`mt-3 text-sm ${msg.ok ? 'text-green-700' : 'text-red-700'}`}>{msg.text}</p>}
+    </section>
+  )
+}
 
 export default function MyInfo() {
   const { user, profile, refreshProfile } = useAuth()
@@ -57,6 +116,11 @@ export default function MyInfo() {
         <Msg m={msg} />
         <button className="btn-primary">{t("이름 저장")}</button>
       </form>
+
+      {/* 교수자·관리자: 프로필 사진 (사진 SQL 실행 후 표시) */}
+      {(profile?.role === 'instructor' || profile?.role === 'admin') && profile && 'avatar_url' in profile && (
+        <AvatarCard user={user} profile={profile} refreshProfile={refreshProfile} />
+      )}
 
       <form onSubmit={changePassword} className="card space-y-4">
         <h2 className="font-semibold">{t("비밀번호 변경")}</h2>

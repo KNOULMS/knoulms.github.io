@@ -34,7 +34,7 @@ export function groupByDepartment(courses) {
     if (!map.has(code)) map.set(code, new Map())
     const profs = map.get(code)
     const pid = c.instructor_id ?? c.instructor_name ?? '-'
-    if (!profs.has(pid)) profs.set(pid, { id: pid, name: c.instructor_name ?? '', courses: [] })
+    if (!profs.has(pid)) profs.set(pid, { id: pid, name: c.instructor_name ?? '', avatar: c.instructor_avatar ?? null, courses: [] })
     profs.get(pid).courses.push(c)
   }
   const first = (p) => Math.min(...p.courses.map((c) => new Date(c.created_at).getTime()))

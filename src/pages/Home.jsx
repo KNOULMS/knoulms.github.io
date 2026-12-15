@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase, ROLE_LABEL } from '../lib/supabase'
 import { useLanguage, t } from '../i18n'
 import campusPhoto from '../assets/knou-campus.jpg'
 import slogan from '../assets/knou-slogan.png'
-import LecturePreview, { PlayIcon, Thumb } from '../components/LecturePreview'
+import LecturePreview, { PlayIcon } from '../components/LecturePreview'
+import BoardPanel from '../components/BoardPanel'
+import DepartmentBrowser from '../components/DepartmentBrowser'
 
 // 역할별 바로가기 (아이콘은 path 하나짜리 선 아이콘)
 const SHORTCUTS = {
@@ -30,11 +32,10 @@ async function loadCatalog(loggedIn) {
   const rpc = await supabase.rpc('public_catalog')
   if (!rpc.error) return { courses: rpc.data ?? [], rpcMissing: false }
   if (!loggedIn) return { courses: [], rpcMissing: true }
-  const { data, error } = await supabase
-    .from('courses')
-    .select('id, title, description, created_at, instructor:profiles(name), lectures(id, week, title, youtube_url, sort_order)')
-    .eq('status', 'approved')
-    .order('created_at', { ascending: false })
+  const fields = 'id, title, description, created_at, instructor_id, instructor:profiles(name), lectures(id, week, title, youtube_url, sort_order)'
+  const run = (f) => supabase.from('courses').select(f).eq('status', 'approved').order('created_at', { ascending: false })
+  let { data, error } = await run(`${fields}, department`)
+  if (error && /department/.test(error.message ?? '')) ({ data, error } = await run(fields)) // 학과 SQL 미실행
   if (error) throw error
   const courses = data.map((c) => ({
     ...c,
@@ -51,6 +52,8 @@ export default function Home() {
   const [courseId, setCourseId] = useState(null)
   const [lectureId, setLectureId] = useState(null)
   const previewRef = useRef(null)
+  const [boardMissing, setBoardMissing] = useState(false)
+  const markBoardMissing = useCallback(() => setBoardMissing(true), [])
 
   useEffect(() => {
     if (loading) return
@@ -147,6 +150,19 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── 공지사항 · 알림 ── */}
+      <section aria-label={t("공지사항 · 알림")}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <BoardPanel board="notice" onMissing={markBoardMissing} />
+          <BoardPanel board="alert" onMissing={markBoardMissing} />
+        </div>
+        {boardMissing && role === 'admin' && (
+          <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+            {t("관리자 안내: Supabase SQL Editor 에서 {file} 을 실행해야 게시판을 쓸 수 있습니다.", { file: 'supabase/site_board.sql' })}
+          </p>
+        )}
+      </section>
+
       {/* ── 로그인 사용자: 바로가기 ── */}
       {user && profile && (SHORTCUTS[role] ?? []).length > 0 && (
         <section>
@@ -232,52 +248,11 @@ export default function Home() {
           <div className="mb-4 flex items-end justify-between gap-3 sm:mb-5">
             <div>
               <h2 className="section-title">{t("개설 강좌")}</h2>
-              <p className="mt-1 text-sm text-slate-500">{t("LMS에 등록된 강좌와 강의를 확인하세요.")}</p>
+              <p className="mt-1 text-sm text-slate-500">{t("학과별로 교수님과 강좌를 둘러보세요.")}</p>
             </div>
             {user && <Link to="/courses" className="shrink-0 text-sm font-semibold text-blue-700 hover:underline">{t("전체 보기")} →</Link>}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {courses.map((c) => {
-              const first = c.lectures[0]
-              return (
-                <article key={c.id} className="card flex flex-col overflow-hidden !p-0 transition hover:-translate-y-0.5 hover:shadow-lg">
-                  <button
-                    type="button"
-                    className="group relative block text-left"
-                    onClick={() => previewCourse(c.id, first?.id)}
-                    disabled={!first}
-                    aria-label={t("{title} 맛보기", { title: c.title })}
-                  >
-                    <Thumb url={first?.youtube_url} size="hq" className="aspect-video">
-                      {first ? (
-                        <span className="absolute inset-0 flex items-center justify-center bg-slate-950/10 transition group-hover:bg-slate-950/30">
-                          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-blue-700 shadow-lg transition group-hover:scale-110">
-                            <PlayIcon className="ml-0.5 h-5 w-5" />
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{t("강의 준비 중")}</span>
-                      )}
-                    </Thumb>
-                    <span className="chip absolute top-3 left-3 bg-white/95 text-blue-800 shadow-sm">{t("강의 {n}개", { n: c.lectures.length })}</span>
-                  </button>
-                  <div className="flex flex-1 flex-col p-5">
-                    <h3 className="line-clamp-2 text-base font-bold text-slate-900">{c.title}</h3>
-                    {c.instructor_name && <p className="mt-1 text-sm text-slate-500">{t("{name} 교수", { name: c.instructor_name })}</p>}
-                    <p className="mt-2 line-clamp-2 flex-1 text-sm text-slate-500">{c.description || t("설명 없음")}</p>
-                    <div className="mt-4 flex gap-2">
-                      {first && (
-                        <button type="button" className="btn-secondary flex-1" onClick={() => previewCourse(c.id, first.id)}>
-                          <PlayIcon className="h-4 w-4" /> {t("맛보기")}
-                        </button>
-                      )}
-                      <Link to={`/courses/${c.id}`} className="btn-primary flex-1">{t("강좌 보기")}</Link>
-                    </div>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+          <DepartmentBrowser courses={courses} onPreview={previewCourse} />
           {!user && (
             <p className="mt-5 text-center text-sm text-slate-500">
               {t("수강신청은 로그인 후 할 수 있습니다.")}{' '}

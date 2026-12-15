@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { COURSE_STATUS, ErrorBox, Loading, StatusBadge, formatDate } from '../../components/ui'
 import { t } from '../../i18n'
+import { DEPARTMENTS } from '../../lib/departments'
 
 // 관리자: 강좌 승인·반려·삭제
 export default function AdminCourses() {
@@ -25,6 +26,12 @@ export default function AdminCourses() {
 
   const setStatus = async (c, status) => {
     const { error } = await supabase.from('courses').update({ status }).eq('id', c.id)
+    if (error) return setError(error)
+    load()
+  }
+
+  const setDepartment = async (c, department) => {
+    const { error } = await supabase.from('courses').update({ department: department || null }).eq('id', c.id)
     if (error) return setError(error)
     load()
   }
@@ -85,6 +92,15 @@ export default function AdminCourses() {
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
+                {/* 학과 지정 (학과 SQL 실행 후 표시) */}
+                {"department" in c && (
+                  <select className="input !min-h-9 w-auto py-1 text-sm" aria-label={t("학과")} value={c.department ?? ""} onChange={(e) => setDepartment(c, e.target.value)}>
+                    <option value="">{t("기타 학과")}</option>
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d.code} value={d.code}>{t(d.name)}</option>
+                    ))}
+                  </select>
+                )}
                 {c.status !== 'approved' && (
                   <button className="btn-primary px-3 py-1.5" onClick={() => setStatus(c, 'approved')}>{t("승인")}</button>
                 )}

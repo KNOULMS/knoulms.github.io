@@ -6,6 +6,7 @@ import Login from './pages/auth/Login'
 import Signup from './pages/auth/Signup'
 import MyInfo from './pages/auth/MyInfo'
 import Manual from './pages/Manual'
+import Board from './pages/Board'
 import TeachCourses from './pages/teach/TeachCourses'
 import { CourseNew } from './pages/teach/CourseForm'
 import CourseManage from './pages/teach/CourseManage'
@@ -57,6 +58,10 @@ export default function App() {
 
         {/* 사용 매뉴얼 (로그인 없이 열람) */}
         <Route path="manual" element={<Manual />} />
+
+        {/* 공지사항 · 알림 게시판 (로그인 없이 열람) */}
+        <Route path="board" element={<Board />} />
+        <Route path="board/:board" element={<Board />} />
 
         <Route path="*" element={<NotFound />} />
       </Route>

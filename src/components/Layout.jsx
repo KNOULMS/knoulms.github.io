@@ -63,6 +63,7 @@ export default function Layout() {
                 {t(m.label)}
               </NavLink>
             ))}
+            <NavLink to="/board" className={linkClass}>{t("공지사항")}</NavLink>
           </nav>
 
           <div className="hidden items-center gap-1.5 md:flex">
@@ -122,6 +123,7 @@ export default function Layout() {
                   {t(m.label)}
                 </NavLink>
               ))}
+              <NavLink to="/board" className={mobileLinkClass}>{t("공지사항 · 알림")}</NavLink>
               <NavLink to={manualTo} className={mobileLinkClass}>{t("사용 매뉴얼")}</NavLink>
             </div>
             <div className="mt-4 border-t border-slate-100 pt-4">

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { ErrorBox } from '../../components/ui'
+import { DEPARTMENTS } from '../../lib/departments'
 import { t } from '../../i18n'
 
 // 강좌 생성(course 없음) / 수정(course 있음) 겸용 폼
@@ -11,6 +12,7 @@ export default function CourseForm({ course, onSaved }) {
   const navigate = useNavigate()
   const [title, setTitle] = useState(course?.title ?? '')
   const [description, setDescription] = useState(course?.description ?? '')
+  const [department, setDepartment] = useState(course?.department ?? '')
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -21,6 +23,8 @@ export default function CourseForm({ course, onSaved }) {
     setError(null)
     setSaved(false)
     const values = { title: title.trim(), description: description.trim() }
+    // 학과는 바뀐 경우에만 보냄 (학과 SQL 실행 전에도 다른 항목은 저장되도록)
+    if (department !== (course?.department ?? '')) values.department = department || null
     const query = course
       ? supabase.from('courses').update(values).eq('id', course.id).select().single()
       : supabase.from('courses').insert({ ...values, instructor_id: user.id }).select().single()
@@ -40,6 +44,16 @@ export default function CourseForm({ course, onSaved }) {
       <div>
         <label className="label" htmlFor="title">{t("강좌명")}</label>
         <input id="title" className="input" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div>
+        <label className="label" htmlFor="dept">{t("학과")}</label>
+        <select id="dept" className="input" value={department} onChange={(e) => setDepartment(e.target.value)}>
+          <option value="">{t("학과 선택 (선택 안 하면 기타 학과)")}</option>
+          {DEPARTMENTS.map((d) => (
+            <option key={d.code} value={d.code}>{t(d.name)}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-slate-400">{t("강좌 목록의 학과 탭에 이 학과로 표시됩니다.")}</p>
       </div>
       <div>
         <label className="label" htmlFor="desc">{t("강좌 소개")}</label>

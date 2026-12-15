@@ -98,3 +98,12 @@
     display: none;
   }
 }
+
+/* 학과별 교수 카드가 바뀔 때 부드럽게 나타남 */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; }
+}

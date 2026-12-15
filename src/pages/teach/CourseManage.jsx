@@ -72,13 +72,13 @@ export default function CourseManage() {
         </p>
       )}
 
-      <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+      <nav className="no-scrollbar -mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
         {TABS.map((tb) => (
           <button
             key={tb.key}
             onClick={() => setParams({ tab: tb.key }, { replace: true })}
-            className={`shrink-0 border-b-2 px-4 py-2 text-sm font-medium ${
-              current.key === tb.key ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'
+            className={`min-h-12 shrink-0 border-b-[3px] px-3.5 text-[15px] font-semibold transition sm:px-4 ${
+              current.key === tb.key ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-400 hover:text-slate-700'
             }`}
           >
             {t(tb.label)}

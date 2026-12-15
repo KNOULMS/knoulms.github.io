@@ -201,11 +201,11 @@ function Steps({ items }) {
   )
 }
 function Tip({ children }) {
-  return <p className="my-3 rounded-lg border-l-4 border-blue-500 bg-blue-50 p-3 text-sm text-blue-900">💡 {children}</p>
+  return <p className="my-3 rounded-xl border-l-4 border-sky-500 bg-sky-50 p-3.5 text-sm text-blue-900">💡 {children}</p>
 }
 function Table({ rows }) {
   return (
-    <table className="w-full overflow-hidden rounded-lg border border-slate-200 text-sm">
+    <table className="w-full overflow-hidden rounded-xl border border-slate-100 text-sm">
       <tbody className="divide-y divide-slate-100">
         {rows.map(([a, b]) => (
           <tr key={a}><th className="w-24 bg-slate-50 px-3 py-2 text-left">{a}</th><td className="px-3 py-2">{b}</td></tr>

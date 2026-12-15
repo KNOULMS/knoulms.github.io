@@ -47,7 +47,7 @@ export default function Gradebook({ courseId }) {
     <div className="space-y-2">
       <ErrorBox error={error} />
       <p className="text-sm text-slate-500">{t("수강생 {students}명 · 과제 {assignments}개 · 퀴즈 {quizzes}개 · 강의 {lectures}개", { students: students.length, assignments: assignments.length, quizzes: quizzes.length, lectures: lectureCount })}</p>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>

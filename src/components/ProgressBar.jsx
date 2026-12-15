@@ -10,7 +10,7 @@ export default function ProgressBar({ done, total, className = '' }) {
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-        <div className={`h-full rounded-full ${pct === 100 ? 'bg-green-500' : 'bg-blue-600'}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full ${pct === 100 ? 'bg-green-500' : 'bg-gradient-to-r from-blue-700 to-sky-500'}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   )

@@ -1,30 +1,100 @@
 @import "tailwindcss";
 
+/* ───────────────────────────────────────────────
+   디자인 기본값
+   - 색상: 한국방송통신대학교 로고 색 (남색 #00428E · 파랑 #0054A7 · 하늘 #00A0E9)
+   - 화면 곳곳의 blue-* 색을 로고 색 계열로 바꿔 전체 톤을 통일
+   - 글꼴: Pretendard (index.html 에서 불러옴), 없으면 기기 기본 글꼴
+   ─────────────────────────────────────────────── */
+@theme {
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
+    'Malgun Gothic', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans JP', sans-serif;
+
+  --color-blue-50: #eef5fc;
+  --color-blue-100: #dbeaf8;
+  --color-blue-200: #b9d5f0;
+  --color-blue-300: #86b6e3;
+  --color-blue-400: #4b90d2;
+  --color-blue-500: #1f71c2;
+  --color-blue-600: #0a60b4;
+  --color-blue-700: #0054a7; /* 로고 파랑 */
+  --color-blue-800: #00428e; /* 로고 남색 */
+  --color-blue-900: #003b6f; /* 슬로건 남색 */
+  --color-blue-950: #00284d;
+
+  --color-sky-50: #ebf8fe;
+  --color-sky-100: #d3f0fc;
+  --color-sky-400: #33b5ee;
+  --color-sky-500: #00a0e9; /* 로고 하늘색 */
+  --color-sky-600: #008acb;
+
+  --color-page: #f3f6fb; /* 화면 배경 */
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-page font-sans text-slate-800 antialiased;
+    word-break: keep-all; /* 한국어 단어 중간에서 줄바꿈 안 함 */
+    overflow-wrap: anywhere;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue-500;
+  }
+}
+
 @layer components {
+  /* 버튼: 휴대폰에서도 누르기 쉬운 높이(44px) */
   .btn-primary,
   .btn-secondary,
-  .btn-danger {
-    @apply inline-flex cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+  .btn-danger,
+  .btn-ghost {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-blue-700 text-white hover:bg-blue-800;
+    @apply bg-blue-700 text-white shadow-sm shadow-blue-700/20 hover:bg-blue-800;
   }
   .btn-secondary {
-    @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+    @apply border border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800;
   }
   .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700;
+    @apply bg-red-500 text-white hover:bg-red-600;
+  }
+  .btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 focus:outline-none;
+    @apply min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-[15px] transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 focus:outline-none sm:text-sm;
+  }
+  textarea.input {
+    @apply py-2.5;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-sm font-semibold text-slate-700;
   }
   .card {
-    @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm;
+    @apply rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_1px_3px_rgba(16,40,80,0.06),0_8px_24px_-12px_rgba(16,40,80,0.12)] sm:p-6;
   }
   .page-title {
-    @apply mb-6 text-2xl font-bold text-slate-900;
+    @apply mb-6 text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px];
+  }
+  .section-title {
+    @apply text-lg font-bold tracking-tight text-slate-900 sm:text-xl;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold;
+  }
+  .num-badge {
+    @apply inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-blue-700 px-1.5 text-xs font-bold text-white;
+  }
+  /* 가로로 넘기는 목록(탭·칩)에서 스크롤 막대 숨김 */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

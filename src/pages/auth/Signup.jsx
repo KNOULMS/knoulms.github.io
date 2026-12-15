@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { supabase, authErrorKo, authRedirectUrl, resendSignupEmail } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { t } from '../../i18n'
+import symbol from '../../assets/knou-symbol.png'
 
 export default function Signup() {
   const { user } = useAuth()
@@ -52,7 +53,7 @@ export default function Signup() {
 
   if (done) {
     return (
-      <div className="mx-auto max-w-sm card text-center">
+      <div className="mx-auto max-w-md card text-center sm:!p-8">
         <div className="text-4xl">📧</div>
         <h1 className="mt-2 text-xl font-bold">{t("메일을 확인해주세요")}</h1>
         <p className="mt-3 text-sm text-slate-600">
@@ -74,9 +75,13 @@ export default function Signup() {
   }
 
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="page-title text-center">{t("회원가입")}</h1>
-      <form onSubmit={submit} className="card space-y-4">
+    <div className="mx-auto max-w-md py-2 sm:py-8">
+      <div className="mb-6 text-center">
+        <img src={symbol} alt="" className="mx-auto h-12 w-auto" />
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">{t("회원가입")}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t("이메일로 간단하게 가입하고 바로 학습을 시작하세요.")}</p>
+      </div>
+      <form onSubmit={submit} className="card space-y-4 sm:!p-8">
         <div>
           <label className="label" htmlFor="name">{t("이름")}</label>
           <input id="name" name="name" className="input" required value={form.name} onChange={change} />

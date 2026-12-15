@@ -255,7 +255,7 @@ function QuizEditor({ quiz, onBack }) {
         {attempts.length === 0 ? (
           <Empty>{t("아직 응시한 학생이 없습니다.")}</Empty>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
             <table className="w-full min-w-[420px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr><th className="px-4 py-2">{t("학생")}</th><th className="px-4 py-2">{t("점수")}</th><th className="px-4 py-2">{t("응시 일시")}</th></tr>

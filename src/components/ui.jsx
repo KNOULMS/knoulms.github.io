@@ -9,7 +9,7 @@ export const COURSE_STATUS = {
 
 export function StatusBadge({ status }) {
   const s = COURSE_STATUS[status] ?? { label: status, cls: 'bg-slate-100 text-slate-600' }
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
+  return <span className={`chip ${s.cls}`}>{s.label}</span>
 }
 
 export function Loading() {
@@ -18,11 +18,11 @@ export function Loading() {
 
 export function ErrorBox({ error }) {
   if (!error) return null
-  return <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error.message ?? String(error)}</p>
+  return <p className="my-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error.message ?? String(error)}</p>
 }
 
 export function Empty({ children }) {
-  return <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{children}</p>
+  return <p className="rounded-2xl border border-dashed border-slate-200 bg-white/60 px-6 py-12 text-center text-sm text-slate-500">{children}</p>
 }
 
 export function formatDate(v) {

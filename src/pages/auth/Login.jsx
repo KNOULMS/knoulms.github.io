@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, authErrorKo, resendSignupEmail } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { t } from '../../i18n'
+import symbol from '../../assets/knou-symbol.png'
 
 export default function Login() {
   const { user } = useAuth()
@@ -37,9 +38,13 @@ export default function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="page-title text-center drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]">{t("로그인")}</h1>
-      <form onSubmit={submit} className="card space-y-4 bg-white/90 shadow-lg backdrop-blur-sm">
+    <div className="mx-auto max-w-md py-2 sm:py-8">
+      <div className="mb-6 text-center">
+        <img src={symbol} alt="" className="mx-auto h-12 w-auto" />
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">{t("로그인")}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t("방송통신대학 LMS에 오신 것을 환영합니다.")}</p>
+      </div>
+      <form onSubmit={submit} className="card space-y-4 sm:!p-8">
         <div>
           <label className="label" htmlFor="email">{t("이메일")}</label>
           <input id="email" type="email" className="input" required autoComplete="email"

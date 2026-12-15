@@ -84,7 +84,7 @@ export default function Grades() {
                   {c.assignments.length === 0 ? (
                     <p className="text-sm text-slate-400">{t("과제 없음")}</p>
                   ) : (
-                    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+                    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm">
                       {c.assignments.map((a) => (
                         <li key={a.id} className="px-3 py-2">
                           <div className="flex items-center gap-2">
@@ -106,7 +106,7 @@ export default function Grades() {
                   {c.quizzes.length === 0 ? (
                     <p className="text-sm text-slate-400">{t("퀴즈 없음")}</p>
                   ) : (
-                    <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+                    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm">
                       {c.quizzes.map((q) => (
                         <li key={q.id} className="flex items-center gap-2 px-3 py-2">
                           <Link to={`/quizzes/${q.id}`} className="min-w-0 flex-1 truncate hover:underline">{q.title}</Link>

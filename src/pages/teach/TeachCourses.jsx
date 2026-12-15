@@ -4,10 +4,13 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { Empty, ErrorBox, Loading, StatusBadge, formatDate } from '../../components/ui'
 import { t } from '../../i18n'
+import { deptName } from '../../lib/departments'
+import { useMyDepartment } from './CourseForm'
 
 // 교수자: 내 강좌 목록
 export default function TeachCourses() {
   const { user } = useAuth()
+  const my = useMyDepartment()
   const [courses, setCourses] = useState(null)
   const [error, setError] = useState(null)
 
@@ -26,9 +29,19 @@ export default function TeachCourses() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title mb-0">{t("내 강좌 관리")}</h1>
-        <Link to="/teach/new" className="btn-primary">{t("+ 새 강좌 만들기")}</Link>
+        <div>
+          <h1 className="page-title mb-0">{t("내 강좌 관리")}</h1>
+          {my.fixed && my.department && (
+            <p className="mt-1 text-sm text-slate-500">{t("소속 학과")}: <b className="text-blue-800">{deptName(my.department)}</b></p>
+          )}
+        </div>
+        {!(my.fixed && !my.department) && <Link to="/teach/new" className="btn-primary">{t("+ 새 강좌 만들기")}</Link>}
       </div>
+      {my.fixed && !my.department && (
+        <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          {t("소속 학과가 지정되지 않아 강좌를 만들 수 없습니다. 관리자에게 학과 지정을 요청하세요.")}
+        </p>
+      )}
       <ErrorBox error={error} />
       {!courses ? (
         <Loading />

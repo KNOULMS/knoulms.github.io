@@ -3,7 +3,7 @@
 --
 -- 1) 강좌에 학과(department) 항목 추가
 --    값은 화면 코드와 같은 영문 코드 (src/lib/departments.js 참고)
---    korean, english, law, business, welfare, computer, nursing, childhood
+--    korean, english, law, business, welfare, computer, nursing, childhood, physicalai
 --    비어 있으면 화면에서 "기타 학과" 로 묶입니다.
 alter table public.courses add column if not exists department text;
 create index if not exists idx_courses_department on public.courses(department);

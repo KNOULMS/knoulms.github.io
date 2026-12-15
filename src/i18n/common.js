@@ -284,6 +284,7 @@ export default {
   '컴퓨터과학과': ['Computer Science', '计算机科学系', 'コンピュータ科学科'],
   '간호학과': ['Nursing', '护理学系', '看護学科'],
   '유아교육과': ['Early Childhood Education', '幼儿教育系', '幼児教育学科'],
+  '피지컬AI학과': ['Physical AI', '物理人工智能系', 'フィジカルAI学科'],
   '기타 학과': ['Other', '其他院系', 'その他の学科'],
   '이 학과에 개설된 강좌가 아직 없습니다.': ['No courses in this department yet.', '该院系暂未开设课程。', 'この学科の講座はまだありません。'],
   '강좌가 공개되면 이곳에 교수님별로 표시됩니다.': ['Courses will appear here by professor once published.', '课程公开后将按教授显示在这里。', '講座が公開されると、ここに教授ごとに表示されます。'],

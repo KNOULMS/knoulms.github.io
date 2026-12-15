@@ -11,6 +11,7 @@ export const DEPARTMENTS = [
   { code: 'computer', name: '컴퓨터과학과', college: '자연과학대학' },
   { code: 'nursing', name: '간호학과', college: '자연과학대학' },
   { code: 'childhood', name: '유아교육과', college: '교육과학대학' },
+  { code: 'physicalai', name: '피지컬AI학과', college: '' },
 ]
 
 export const OTHER_DEPT = { code: 'other', name: '기타 학과', college: '' }

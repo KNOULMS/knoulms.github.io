@@ -5,6 +5,7 @@ import { ROLE_LABEL } from '../lib/supabase'
 import knouLogo from '../assets/knou-logo.png'
 import { t } from '../i18n'
 import LanguageMenu from './LanguageMenu'
+import NotificationBell from './NotificationBell'
 
 const MENUS = {
   student: [
@@ -20,6 +21,7 @@ const MENUS = {
     { to: '/courses', label: '강좌 목록' },
     { to: '/admin/users', label: '사용자 관리' },
     { to: '/admin/courses', label: '강좌 관리' },
+    { to: '/admin/stats', label: '통계' },
   ],
 }
 
@@ -38,7 +40,7 @@ export default function Layout() {
   }
 
   const linkClass = ({ isActive }) =>
-    `flex items-center rounded-xl px-3.5 py-2 text-[15px] font-semibold transition ${
+    `flex items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[15px] font-semibold transition lg:px-3.5 ${
       isActive ? 'bg-blue-50 text-blue-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`
   const mobileLinkClass = ({ isActive }) =>
@@ -67,8 +69,10 @@ export default function Layout() {
           </nav>
 
           <div className="hidden items-center gap-1.5 md:flex">
+            <NotificationBell />
             <LanguageMenu />
-            <NavLink to={manualTo} className={linkClass}>{t("사용 매뉴얼")}</NavLink>
+            {/* 로그인 후 중간 폭 화면에서는 메뉴가 넘치지 않게 숨김 (홈 바로가기·모바일 메뉴에 있음) */}
+            <span className={user ? 'hidden xl:block' : ''}><NavLink to={manualTo} className={linkClass}>{t("사용 매뉴얼")}</NavLink></span>
             {user ? (
               <>
                 <NavLink to="/me" className="ml-1 flex items-center gap-2 rounded-xl py-1 pr-2.5 pl-1 hover:bg-slate-100" title={t("내 정보")}>
@@ -90,6 +94,7 @@ export default function Layout() {
 
           {/* 모바일: Language + 메뉴 버튼 */}
           <div className="flex items-center gap-0.5 md:hidden">
+            <NotificationBell />
             <LanguageMenu />
             <button
               className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-700 active:bg-slate-100"

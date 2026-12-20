@@ -8,6 +8,9 @@ import ProgressBar from '../../components/ProgressBar'
 import Notices from '../../components/Notices'
 import Board from '../../components/Board'
 import { AssignmentList, QuizList } from './ClassroomTabs'
+import { EvaluationForm } from './Evaluation'
+import { ATTEND, attendanceOf, countBy, sortLectures } from '../../lib/learning'
+import { formatDateTime } from '../../components/ui'
 import { t } from '../../i18n'
 
 const TABS = [
@@ -16,6 +19,7 @@ const TABS = [
   { key: 'quizzes', label: '퀴즈' },
   { key: 'notices', label: '공지' },
   { key: 'board', label: '질문 게시판' },
+  { key: 'evaluation', label: '강의 평가' },
 ]
 
 // 학생: 강의실 (주차별 강의 + 과제·퀴즈·공지·게시판 탭)
@@ -32,22 +36,20 @@ export default function Classroom() {
       const [c, e] = await Promise.all([
         supabase
           .from('courses')
-          .select('id, title, instructor:profiles(name), lectures(id, week, title, description, youtube_url, sort_order)')
+          .select('id, title, eval_open, attend_ratio, instructor:profiles(name), lectures(id, week, title, description, youtube_url, sort_order, available_from, due_at)')
           .eq('id', courseId)
           .maybeSingle(),
         supabase.from('enrollments').select('id').eq('course_id', courseId).eq('student_id', user.id).maybeSingle(),
       ])
-      const lectures = [...(c.data?.lectures ?? [])].sort(
-        (a, b) => a.week - b.week || a.sort_order - b.sort_order || a.id - b.id
-      )
-      let done = new Set()
+      const lectures = sortLectures(c.data?.lectures ?? [])
+      let done = new Map()
       if (lectures.length) {
         const p = await supabase
           .from('lecture_progress')
-          .select('lecture_id')
+          .select('lecture_id, completed_at, manual')
           .eq('student_id', user.id)
           .in('lecture_id', lectures.map((l) => l.id))
-        done = new Set((p.data ?? []).map((r) => r.lecture_id))
+        done = new Map((p.data ?? []).map((r) => [r.lecture_id, r]))
       }
       setError(c.error || e.error)
       setData({ course: c.data, lectures, done, enrolled: !!e.data })
@@ -59,12 +61,16 @@ export default function Classroom() {
   if (!data.enrolled && role !== 'admin') return <Navigate to={`/courses/${courseId}`} replace />
 
   const { course, lectures, done } = data
-  const current = TABS.find((x) => x.key === tab) ?? TABS[0]
+  const tabs = TABS.filter((x) => x.key !== 'evaluation' || course.eval_open)
+  const current = tabs.find((x) => x.key === tab) ?? tabs[0]
+  const now = new Date()
+  const statusOf = (l) => attendanceOf(l, done.get(l.id), now)
+  const counts = countBy(lectures.map(statusOf))
   const weeks = lectures.reduce((acc, l) => {
     ;(acc[l.week] ??= []).push(l)
     return acc
   }, {})
-  const nextLecture = lectures.find((l) => !done.has(l.id))
+  const nextLecture = lectures.find((l) => !done.has(l.id) && statusOf(l) !== 'upcoming')
 
   return (
     <div>
@@ -74,6 +80,14 @@ export default function Classroom() {
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{course.title}</h1>
           <p className="mt-1 text-sm text-slate-500">{t("{name} 교수", { name: course.instructor?.name ?? '' })}</p>
+          {lectures.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-1.5 text-xs">
+              {['present', 'late', 'absent'].map((k) => (
+                <span key={k} className={`chip ${ATTEND[k].cls}`}>{ATTEND[k].label} {counts[k]}</span>
+              ))}
+              <span className="chip bg-slate-50 text-slate-500">{t("출석 인정: {ratio}% 이상 시청", { ratio: course.attend_ratio ?? 90 })}</span>
+            </p>
+          )}
         </div>
         <div className="w-full sm:w-64">
           <ProgressBar done={lectures.filter((l) => done.has(l.id)).length} total={lectures.length} />
@@ -86,7 +100,7 @@ export default function Classroom() {
       </div>
 
       <nav className="no-scrollbar -mx-4 my-6 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
-        {TABS.map((tb) => (
+        {tabs.map((tb) => (
           <button
             key={tb.key}
             onClick={() => setParams({ tab: tb.key }, { replace: true })}
@@ -117,12 +131,11 @@ export default function Classroom() {
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-2 font-semibold text-slate-800">{l.title}</p>
                           {l.description && <p className="truncate text-xs text-slate-500">{l.description}</p>}
+                          {l.due_at && (
+                            <p className="truncate text-xs text-slate-400">🗓 {l.available_from ? formatDateTime(l.available_from) : ''} ~ {formatDateTime(l.due_at)}</p>
+                          )}
                         </div>
-                        {done.has(l.id) ? (
-                          <span className="chip shrink-0 bg-green-50 text-green-700">{t("✓ 완료")}</span>
-                        ) : (
-                          <span className="chip shrink-0 bg-slate-100 font-medium text-slate-500">{t("미시청")}</span>
-                        )}
+                        <span className={`chip shrink-0 ${ATTEND[statusOf(l)].cls}`}>{ATTEND[statusOf(l)].label}</span>
                       </Link>
                     </li>
                   ))}
@@ -136,6 +149,7 @@ export default function Classroom() {
       {current.key === 'quizzes' && <QuizList courseId={course.id} />}
       {current.key === 'notices' && <Notices courseId={course.id} />}
       {current.key === 'board' && <Board courseId={course.id} />}
+      {current.key === 'evaluation' && <EvaluationForm courseId={course.id} />}
     </div>
   )
 }

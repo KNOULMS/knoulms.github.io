@@ -8,6 +8,7 @@ import slogan from '../assets/knou-slogan.png'
 import LecturePreview, { PlayIcon } from '../components/LecturePreview'
 import BoardPanel from '../components/BoardPanel'
 import DepartmentBrowser from '../components/DepartmentBrowser'
+import StudentDashboard from '../components/StudentDashboard'
 
 // 역할별 바로가기 (아이콘은 path 하나짜리 선 아이콘)
 const SHORTCUTS = {
@@ -23,6 +24,7 @@ const SHORTCUTS = {
   admin: [
     { to: '/admin/users', title: '사용자 관리', desc: '회원 목록을 보고 역할을 변경합니다.', icon: 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
     { to: '/admin/courses', title: '강좌 관리', desc: '신규 강좌를 승인하거나 삭제합니다.', icon: 'M5 12l4 4 10-10' },
+    { to: '/admin/stats', title: '통계', desc: '회원·강좌·수강·진도 현황을 봅니다.', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
   ],
 }
 
@@ -149,6 +151,9 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {/* ── 학생: 이번 주 할 일 ── */}
+      {user && role === 'student' && <StudentDashboard />}
 
       {/* ── 공지사항 · 알림 ── */}
       <section aria-label={t("공지사항 · 알림")}>

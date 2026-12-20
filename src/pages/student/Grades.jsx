@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { Empty, ErrorBox, Loading } from '../../components/ui'
 import ProgressBar from '../../components/ProgressBar'
 import { t } from '../../i18n'
+import { ATTEND, attendanceOf, bestAttempts, countBy, finalScore, fmt } from '../../lib/learning'
 
 // 학생: 내 성적·진도 (F8)
 export default function Grades() {
@@ -17,17 +18,18 @@ export default function Grades() {
       const [en, pr, su, at] = await Promise.all([
         supabase
           .from('enrollments')
-          .select('course:courses(id, title, lectures(id), assignments(id, title, max_score, created_at), quizzes(id, title, created_at, quiz_questions(points)))')
+          .select('course:courses(id, title, w_attendance, w_assignment, w_quiz, lectures(id, available_from, due_at), assignments(id, title, max_score, due_at, created_at), quizzes(id, title, due_at, created_at, quiz_questions(points)))')
           .eq('student_id', user.id)
           .order('created_at'),
-        supabase.from('lecture_progress').select('lecture_id').eq('student_id', user.id),
+        supabase.from('lecture_progress').select('lecture_id, completed_at, manual').eq('student_id', user.id),
         supabase.from('submissions').select('assignment_id, score, feedback').eq('student_id', user.id),
         supabase.from('quiz_attempts').select('quiz_id, score, max_score').eq('student_id', user.id),
       ])
       setError(en.error || pr.error || su.error || at.error)
-      const done = new Set((pr.data ?? []).map((r) => r.lecture_id))
+      const done = new Map((pr.data ?? []).map((r) => [r.lecture_id, r]))
+      const now = new Date()
       const subs = Object.fromEntries((su.data ?? []).map((r) => [r.assignment_id, r]))
-      const atts = Object.fromEntries((at.data ?? []).map((r) => [r.quiz_id, r]))
+      const atts = bestAttempts(at.data ?? [])
       setCourses(
         (en.data ?? [])
           .map((r) => r.course)
@@ -42,10 +44,19 @@ export default function Grades() {
             const score =
               assignments.reduce((s, a) => s + (a.sub?.score ?? 0), 0) + quizzes.reduce((s, q) => s + (q.att?.score ?? 0), 0)
             const max = assignments.reduce((s, a) => s + a.max_score, 0) + quizzes.reduce((s, q) => s + q.max, 0)
+            const statuses = c.lectures.map((l) => attendanceOf(l, done.get(l.id), now))
+            const grade = finalScore(
+              c, statuses,
+              assignments.map((a) => ({ max_score: a.max_score, score: a.sub?.score ?? null, due_at: a.due_at, ungraded: !!a.sub && a.sub.score == null })),
+              quizzes.map((q) => ({ max: q.max, score: q.att?.score ?? null, due_at: q.due_at })),
+              now
+            )
             return {
               ...c,
               assignments,
               quizzes,
+              grade,
+              counts: countBy(statuses),
               score,
               max,
               total: c.lectures.length,
@@ -72,7 +83,18 @@ export default function Grades() {
                 <div className="flex-1">
                   <Link to={`/learn/${c.id}`} className="text-lg font-bold hover:underline">{c.title}</Link>
                   <p className="mt-1 text-sm text-slate-500">
-                    {t("현재 점수")} <b className="text-xl text-blue-800">{c.score}</b> / {t("{n}점", { n: c.max })}
+                    {t("현재 환산 점수")} <b className="text-xl text-blue-800">{fmt(c.grade.total)}</b> / 100
+                    <span className="ml-2 chip bg-blue-50 text-blue-800">{c.grade.letter}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {t("출석 {a}점({wa}%) · 과제 {b}점({wb}%) · 퀴즈 {c}점({wc}%)", {
+                      a: fmt(c.grade.parts.attendance), wa: c.grade.weights.attendance,
+                      b: fmt(c.grade.parts.assignment), wb: c.grade.weights.assignment,
+                      c: fmt(c.grade.parts.quiz), wc: c.grade.weights.quiz,
+                    })}
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-1 text-xs">
+                    {['present', 'late', 'absent'].map((k) => <span key={k} className={`chip ${ATTEND[k].cls}`}>{ATTEND[k].label} {c.counts[k]}</span>)}
                   </p>
                 </div>
                 <ProgressBar done={c.done} total={c.total} className="w-full sm:w-64" />

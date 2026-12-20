@@ -2,6 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Empty, ErrorBox, Loading, formatDateTime } from '../../components/ui'
 import { t } from '../../i18n'
+import { fromLocalInput, toLocalInput } from '../../lib/learning'
+
+export const REVEAL = {
+  never: '공개 안 함',
+  after_submit: '응시 횟수를 다 쓰면 공개',
+  after_due: '마감 후 공개',
+}
 
 // 교수자: 퀴즈 목록 (F6)
 export default function QuizManager({ courseId }) {
@@ -63,7 +70,10 @@ export default function QuizManager({ courseId }) {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{q.title}</p>
                 <p className="text-xs text-slate-500">
-                  {t("문항 {questions}개 · 응시 {attempts}명", { questions: q.quiz_questions?.[0]?.count ?? 0, attempts: q.quiz_attempts?.[0]?.count ?? 0 })}
+                  {t("문항 {questions}개 · 응시 {attempts}건", { questions: q.quiz_questions?.[0]?.count ?? 0, attempts: q.quiz_attempts?.[0]?.count ?? 0 })}
+                  {q.time_limit_min ? ` · ${t("제한 {n}분", { n: q.time_limit_min })}` : ''}
+                  {q.max_attempts > 1 ? ` · ${t("{n}회 응시", { n: q.max_attempts })}` : ''}
+                  {q.due_at ? ` · ${t("마감 {due}", { due: formatDateTime(q.due_at) })}` : ''}
                   {(q.quiz_questions?.[0]?.count ?? 0) === 0 && t(" · 문항이 없으면 학생에게 보이지 않습니다")}
                 </p>
               </div>
@@ -79,11 +89,19 @@ export default function QuizManager({ courseId }) {
   )
 }
 
-const EMPTY_Q = { question: '', options: ['', '', '', ''], answer: 0, points: 1 }
+const EMPTY_Q = { question: '', options: ['', '', '', ''], answer: 0, points: 1, explanation: '' }
 
 // 퀴즈 문항 편집 + 응시 결과
 function QuizEditor({ quiz, onBack }) {
-  const [info, setInfo] = useState({ title: quiz.title, description: quiz.description ?? '' })
+  const [info, setInfo] = useState({
+    title: quiz.title,
+    description: quiz.description ?? '',
+    time_limit_min: quiz.time_limit_min ?? '',
+    shuffle: !!quiz.shuffle,
+    max_attempts: quiz.max_attempts ?? 1,
+    reveal: quiz.reveal ?? 'never',
+    due_at: toLocalInput(quiz.due_at),
+  })
   const [questions, setQuestions] = useState(null)
   const [attempts, setAttempts] = useState([])
   const [form, setForm] = useState(EMPTY_Q)
@@ -98,9 +116,9 @@ function QuizEditor({ quiz, onBack }) {
     ])
     const ids = (q.data ?? []).map((x) => x.id)
     const ans = ids.length ? await supabase.from('quiz_answers').select('*').in('question_id', ids) : { data: [] }
-    const map = Object.fromEntries((ans.data ?? []).map((r) => [r.question_id, r.answer_index]))
+    const map = Object.fromEntries((ans.data ?? []).map((r) => [r.question_id, r]))
     setError(q.error || at.error || ans.error)
-    setQuestions((q.data ?? []).map((x) => ({ ...x, answer: map[x.id] })))
+    setQuestions((q.data ?? []).map((x) => ({ ...x, answer: map[x.id]?.answer_index, explanation: map[x.id]?.explanation ?? '' })))
     setAttempts(at.data ?? [])
   }, [quiz.id])
 
@@ -110,7 +128,17 @@ function QuizEditor({ quiz, onBack }) {
 
   const saveInfo = async (e) => {
     e.preventDefault()
-    const { error } = await supabase.from('quizzes').update({ title: info.title.trim(), description: info.description.trim() }).eq('id', quiz.id)
+    if (info.reveal === 'after_due' && !info.due_at) return setError({ message: t("'마감 후 공개'는 응시 마감 일시가 있어야 합니다.") })
+    setError(null)
+    const { error } = await supabase.from('quizzes').update({
+      title: info.title.trim(),
+      description: info.description.trim(),
+      time_limit_min: info.time_limit_min === '' ? null : Number(info.time_limit_min),
+      shuffle: info.shuffle,
+      max_attempts: Number(info.max_attempts) || 1,
+      reveal: info.reveal,
+      due_at: fromLocalInput(info.due_at),
+    }).eq('id', quiz.id)
     if (error) return setError(error)
     setMsg(t("퀴즈 정보가 저장되었습니다."))
     setTimeout(() => setMsg(''), 2000)
@@ -137,7 +165,7 @@ function QuizEditor({ quiz, onBack }) {
       if (error) return setError(error)
       qid = data.id
     }
-    const { error } = await supabase.from('quiz_answers').upsert({ question_id: qid, answer_index: Number(form.answer) })
+    const { error } = await supabase.from('quiz_answers').upsert({ question_id: qid, answer_index: Number(form.answer), explanation: form.explanation.trim() })
     if (error) return setError(error)
     setForm(EMPTY_Q)
     setEditingId(null)
@@ -146,7 +174,7 @@ function QuizEditor({ quiz, onBack }) {
 
   const startEdit = (q) => {
     setEditingId(q.id)
-    setForm({ question: q.question, options: [...q.options], answer: q.answer ?? 0, points: q.points })
+    setForm({ question: q.question, options: [...q.options], answer: q.answer ?? 0, points: q.points, explanation: q.explanation ?? '' })
     setError(null)
   }
 
@@ -175,7 +203,7 @@ function QuizEditor({ quiz, onBack }) {
 
       {attempts.length > 0 && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          {t("이미 {n}명이 응시했습니다. 문항·정답을 바꿔도 기존 점수는 다시 계산되지 않습니다.", { n: attempts.length })}
+          {t("이미 {n}명이 응시했습니다. 문항·정답을 바꿔도 기존 점수는 다시 계산되지 않습니다.", { n: new Set(attempts.map((a) => a.student_id)).size })}
         </p>
       )}
 
@@ -188,6 +216,30 @@ function QuizEditor({ quiz, onBack }) {
           <label className="label">{t("안내 (선택)")}</label>
           <textarea className="input min-h-16" value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">
+            <span className="label">{t("제한 시간 (분, 비우면 없음)")}</span>
+            <input type="number" min={1} max={300} className="input" value={info.time_limit_min} onChange={(e) => setInfo({ ...info, time_limit_min: e.target.value })} />
+          </label>
+          <label className="text-sm">
+            <span className="label">{t("응시 가능 횟수 (최고 점수 반영)")}</span>
+            <input type="number" min={1} max={10} required className="input" value={info.max_attempts} onChange={(e) => setInfo({ ...info, max_attempts: e.target.value })} />
+          </label>
+          <label className="text-sm">
+            <span className="label">{t("응시 마감 (선택)")}</span>
+            <input type="datetime-local" className="input" value={info.due_at} onChange={(e) => setInfo({ ...info, due_at: e.target.value })} />
+          </label>
+          <label className="text-sm">
+            <span className="label">{t("정답·해설 공개")}</span>
+            <select className="input" value={info.reveal} onChange={(e) => setInfo({ ...info, reveal: e.target.value })}>
+              {Object.entries(REVEAL).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="h-4 w-4 accent-blue-700" checked={info.shuffle} onChange={(e) => setInfo({ ...info, shuffle: e.target.checked })} />
+          {t("학생마다 문항·보기 순서 섞기")}
+        </label>
         {msg && <p className="text-sm text-green-700">{msg}</p>}
         <button className="btn-secondary">{t("정보 저장")}</button>
       </form>
@@ -217,6 +269,8 @@ function QuizEditor({ quiz, onBack }) {
               <input type="number" min={1} className="input w-20" value={form.points} onChange={(e) => setForm({ ...form, points: e.target.value })} />
             </label>
           </div>
+          <textarea className="input min-h-14 text-sm" placeholder={t("해설 (선택, 정답 공개 때 함께 보임)")} value={form.explanation}
+            onChange={(e) => setForm({ ...form, explanation: e.target.value })} />
           <div className="flex gap-2">
             <button className="btn-primary">{editingId ? t("수정 저장") : t("문항 추가")}</button>
             {editingId && <button type="button" className="btn-secondary" onClick={() => { setEditingId(null); setForm(EMPTY_Q) }}>{t("취소")}</button>}
@@ -244,6 +298,7 @@ function QuizEditor({ quiz, onBack }) {
                     </li>
                   ))}
                 </ol>
+                {q.explanation && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">💡 {q.explanation}</p>}
               </div>
             ))
           )}
@@ -251,19 +306,20 @@ function QuizEditor({ quiz, onBack }) {
       </div>
 
       <div>
-        <h3 className="mb-2 font-semibold">{t("응시 결과 ({n}명)", { n: attempts.length })}</h3>
+        <h3 className="mb-2 font-semibold">{t("응시 결과 ({n}건)", { n: attempts.length })}</h3>
         {attempts.length === 0 ? (
           <Empty>{t("아직 응시한 학생이 없습니다.")}</Empty>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm">
             <table className="w-full min-w-[420px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
-                <tr><th className="px-4 py-2">{t("학생")}</th><th className="px-4 py-2">{t("점수")}</th><th className="px-4 py-2">{t("응시 일시")}</th></tr>
+                <tr><th className="px-4 py-2">{t("학생")}</th><th className="px-4 py-2">{t("회차")}</th><th className="px-4 py-2">{t("점수")}</th><th className="px-4 py-2">{t("응시 일시")}</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {attempts.map((a) => (
                   <tr key={a.id}>
                     <td className="px-4 py-2">{a.student?.name || a.student?.email}</td>
+                    <td className="px-4 py-2">{a.attempt_no ?? 1}</td>
                     <td className="px-4 py-2 font-semibold">{a.score} / {a.max_score}</td>
                     <td className="px-4 py-2 text-slate-500">{formatDateTime(a.submitted_at)}</td>
                   </tr>

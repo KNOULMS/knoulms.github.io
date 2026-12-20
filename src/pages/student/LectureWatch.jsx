@@ -5,74 +5,129 @@ import { useAuth } from '../../contexts/AuthContext'
 import { getYoutubeId } from '../../lib/youtube'
 import { Thumb } from '../../components/LecturePreview'
 import { loadYoutubeApi } from '../../lib/youtubeApi'
-import { ErrorBox, Loading } from '../../components/ui'
+import { ErrorBox, Loading, formatDateTime } from '../../components/ui'
+import { ATTEND, attendanceOf, sortLectures } from '../../lib/learning'
+import { MaterialList } from '../../components/Materials'
 import { t } from '../../i18n'
 
-const COMPLETE_RATIO = 0.9 // 실제 재생한 시간이 영상 길이의 90% 이상이면 자동 완료
 const TICK = 1 // 초
+const SAVE_EVERY = 15 // 초마다 서버에 저장
 
-// 학생: 강의 시청 (F4)
+const fmtTime = (s) => {
+  s = Math.max(0, Math.floor(s))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
+// 학생: 강의 시청 — 실제 재생 시간을 저장하고, 출석 인정 비율 이상 보면 서버가 출석 처리
 export default function LectureWatch() {
   const { lectureId } = useParams()
   const { user, role } = useAuth()
-  const [state, setState] = useState(undefined) // { lecture, course, siblings, enrolled }
-  const [done, setDone] = useState(false)
+  const [state, setState] = useState(undefined) // { lecture, course, siblings, enrolled, doneMap, watch }
+  const [done, setDone] = useState(null) // lecture_progress 행
   const [watched, setWatched] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [notice, setNotice] = useState('')
   const [error, setError] = useState(null)
 
   const playerBox = useRef(null)
-  const doneRef = useRef(false)
-  const watchedRef = useRef(0)
+  const rec = useRef({ watched: 0, position: 0, maxPos: 0, duration: 0, dirty: false, sinceSave: 0 })
 
-  // 강의·강좌·같은 강좌의 다른 강의·시청 완료 여부 불러오기
   useEffect(() => {
     setState(undefined)
     setWatched(0)
     setDuration(0)
-    watchedRef.current = 0
+    setNotice('')
     ;(async () => {
       const { data: lecture, error } = await supabase.from('lectures').select('*').eq('id', lectureId).maybeSingle()
       if (error || !lecture) {
         setError(error)
         return setState(null)
       }
-      const [c, s, e, p] = await Promise.all([
-        supabase.from('courses').select('id, title, instructor:profiles(name)').eq('id', lecture.course_id).maybeSingle(),
-        supabase.from('lectures').select('id, week, title, sort_order, youtube_url').eq('course_id', lecture.course_id),
+      const [c, s, e, p, w] = await Promise.all([
+        supabase.from('courses').select('id, title, attend_ratio, block_seek, instructor:profiles(name)').eq('id', lecture.course_id).maybeSingle(),
+        supabase.from('lectures').select('id, week, title, sort_order, youtube_url, available_from, due_at').eq('course_id', lecture.course_id),
         supabase.from('enrollments').select('id').eq('course_id', lecture.course_id).eq('student_id', user.id).maybeSingle(),
-        supabase.from('lecture_progress').select('lecture_id').eq('student_id', user.id),
+        supabase.from('lecture_progress').select('lecture_id, completed_at, manual').eq('student_id', user.id),
+        supabase.from('lecture_watch').select('*').eq('lecture_id', lectureId).eq('student_id', user.id).maybeSingle(),
       ])
-      const siblings = (s.data ?? []).sort((a, b) => a.week - b.week || a.sort_order - b.sort_order || a.id - b.id)
-      const doneIds = new Set((p.data ?? []).map((r) => r.lecture_id))
-      doneRef.current = doneIds.has(lecture.id)
-      setDone(doneIds.has(lecture.id))
-      setState({ lecture, course: c.data, siblings, enrolled: !!e.data, doneIds })
+      setError(c.error || s.error || p.error || w.error)
+      const doneMap = Object.fromEntries((p.data ?? []).map((r) => [r.lecture_id, r]))
+      const wr = w.data
+      rec.current = {
+        watched: Number(wr?.watched_sec ?? 0),
+        position: Number(wr?.position_sec ?? 0),
+        maxPos: Number(wr?.max_position_sec ?? 0),
+        duration: Number(wr?.duration_sec ?? 0),
+        dirty: false,
+        sinceSave: 0,
+      }
+      setWatched(rec.current.watched)
+      setDuration(rec.current.duration)
+      setDone(doneMap[lecture.id] ?? null)
+      setState({ lecture, course: c.data, siblings: sortLectures(s.data ?? []), enrolled: !!e.data, doneMap })
     })()
   }, [lectureId, user.id])
 
-  const markDone = useCallback(async () => {
-    if (doneRef.current) return
-    doneRef.current = true
-    const { error } = await supabase
-      .from('lecture_progress')
-      .upsert({ lecture_id: Number(lectureId), student_id: user.id }, { onConflict: 'lecture_id,student_id', ignoreDuplicates: true })
-    if (error) {
-      doneRef.current = false
-      return setError(error)
-    }
-    setDone(true)
-  }, [lectureId, user.id])
+  const ratio = state?.course?.attend_ratio ?? 90
 
-  const unmarkDone = async () => {
-    const { error } = await supabase.from('lecture_progress').delete().eq('lecture_id', lectureId).eq('student_id', user.id)
+  // 서버에 시청 기록 저장 → 출석 비율을 넘으면 서버가 완료 처리
+  const save = useCallback(async () => {
+    const r = rec.current
+    if (!r.dirty || !state?.enrolled) return
+    r.dirty = false
+    r.sinceSave = 0
+    const sent = r.watched
+    const { data, error } = await supabase
+      .from('lecture_watch')
+      .upsert(
+        {
+          lecture_id: Number(lectureId),
+          student_id: user.id,
+          watched_sec: Math.round(r.watched),
+          position_sec: Math.round(r.position),
+          max_position_sec: Math.round(r.maxPos),
+          duration_sec: Math.round(r.duration),
+        },
+        { onConflict: 'lecture_id,student_id' }
+      )
+      .select()
+      .single()
     if (error) return setError(error)
-    doneRef.current = false
-    setDone(false)
-  }
+    // 서버가 줄여서 저장했으면 맞춤
+    if (Number(data.watched_sec) < sent) r.watched = Number(data.watched_sec) + (r.watched - sent)
+    if (!done && data.duration_sec > 0 && data.watched_sec >= (data.duration_sec * ratio) / 100) {
+      const p = await supabase.from('lecture_progress').select('lecture_id, completed_at, manual')
+        .eq('lecture_id', lectureId).eq('student_id', user.id).maybeSingle()
+      if (p.data) setDone(p.data)
+    }
+  }, [lectureId, user.id, state?.enrolled, done, ratio])
 
-  // YouTube 플레이어 + 실제 재생 시간 측정 (건너뛰기는 시청 시간에 포함하지 않음)
-  const videoId = state?.lecture ? getYoutubeId(state.lecture.youtube_url) : null
+  const saveRef = useRef(save)
+  useEffect(() => {
+    saveRef.current = save
+  }, [save])
+
+  // 화면을 떠나거나 탭을 숨기면 저장
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && saveRef.current()
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', onHide)
+      saveRef.current()
+    }
+  }, [lectureId])
+
+  const now = new Date()
+  const notYet = state?.lecture?.available_from && now < new Date(state.lecture.available_from)
+  const videoId = state?.lecture && !notYet ? getYoutubeId(state.lecture.youtube_url) : null
+  const blockSeek = !!state?.course?.block_seek
+
+  // YouTube 플레이어: 이어보기, 실제 재생 시간 측정, (설정 시) 앞으로 건너뛰기 막기
   useEffect(() => {
     if (!videoId || !playerBox.current) return
     let player
@@ -85,33 +140,55 @@ export default function LectureWatch() {
         if (cancelled) return
         const el = document.createElement('div')
         playerBox.current.replaceChildren(el)
+        const r = rec.current
+        const start = r.duration && r.position > r.duration - 5 ? 0 : Math.floor(r.position)
         player = new YT.Player(el, {
           videoId,
           width: '100%',
           height: '100%',
-          playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+          playerVars: { rel: 0, modestbranding: 1, playsinline: 1, start },
           events: {
-            onReady: () => setDuration(player.getDuration() || 0),
+            onReady: () => {
+              r.duration = player.getDuration() || r.duration
+              setDuration(r.duration)
+              if (start > 5) setNotice(t("지난번 보던 {time} 부터 이어서 재생합니다.", { time: fmtTime(start) }))
+            },
             onStateChange: (ev) => {
-              if (ev.data === YT.PlayerState.PLAYING) setDuration(player.getDuration() || 0)
+              if (ev.data === YT.PlayerState.PLAYING) {
+                r.duration = player.getDuration() || r.duration
+                setDuration(r.duration)
+              }
+              if (ev.data === YT.PlayerState.PAUSED || ev.data === YT.PlayerState.ENDED) saveRef.current()
             },
           },
         })
         timer = setInterval(() => {
-          if (!player?.getPlayerState || player.getPlayerState() !== YT.PlayerState.PLAYING) {
+          if (!player?.getPlayerState) return
+          const playing = player.getPlayerState() === YT.PlayerState.PLAYING
+          const cur = player.getCurrentTime?.() ?? 0
+          if (!playing) {
             last = null
             return
           }
-          const now = player.getCurrentTime()
+          // 건너뛰기 막기: 지금까지 본 곳보다 앞으로 가면 되돌림
+          if (blockSeek && cur > r.maxPos + 3) {
+            player.seekTo(r.maxPos, true)
+            setNotice(t("이 강좌는 아직 보지 않은 부분으로 건너뛸 수 없습니다."))
+            last = null
+            return
+          }
           const rate = player.getPlaybackRate?.() || 1
           // 정상 재생 구간만 누적 (앞으로 크게 건너뛴 경우 제외)
-          if (last !== null && now > last && now - last <= TICK * rate + 1.5) {
-            watchedRef.current += now - last
-            setWatched(watchedRef.current)
+          if (last !== null && cur > last && cur - last <= TICK * rate + 1.5) {
+            r.watched = Math.min(r.watched + (cur - last), (r.duration || Infinity) * 1.05)
+            r.maxPos = Math.max(r.maxPos, cur)
+            r.dirty = true
+            setWatched(r.watched)
           }
-          last = now
-          const d = player.getDuration()
-          if (d > 0 && watchedRef.current >= d * COMPLETE_RATIO) markDone()
+          r.position = cur
+          last = cur
+          r.sinceSave += TICK
+          if (r.sinceSave >= SAVE_EVERY) saveRef.current()
         }, TICK * 1000)
       })
       .catch(setError)
@@ -121,7 +198,7 @@ export default function LectureWatch() {
       clearInterval(timer)
       player?.destroy?.()
     }
-  }, [videoId, markDone])
+  }, [videoId, blockSeek])
 
   if (state === undefined) return <Loading />
   if (state === null) {
@@ -134,16 +211,16 @@ export default function LectureWatch() {
     )
   }
 
-  const { lecture, course, siblings, enrolled, doneIds } = state
+  const { lecture, course, siblings, enrolled, doneMap } = state
   if (!enrolled && role !== 'admin') return <Navigate to={`/courses/${lecture.course_id}`} replace />
 
   const idx = siblings.findIndex((l) => l.id === lecture.id)
   const prev = siblings[idx - 1]
   const next = siblings[idx + 1]
   const pct = duration ? Math.min(100, Math.round((watched / duration) * 100)) : 0
-
-  const isDone = (l) => (l.id === lecture.id ? done : doneIds.has(l.id))
-  const doneCount = siblings.filter(isDone).length
+  const status = attendanceOf(lecture, done, now)
+  const doneOf = (l) => (l.id === lecture.id ? done : doneMap[l.id])
+  const doneCount = siblings.filter(doneOf).length
 
   return (
     <div>
@@ -160,52 +237,60 @@ export default function LectureWatch() {
         {/* 왼쪽: 영상 + 강의 정보 */}
         <div className="min-w-0">
           <div className="-mx-4 aspect-video overflow-hidden bg-slate-900 sm:mx-0 sm:rounded-3xl sm:shadow-lg sm:shadow-blue-900/10" ref={playerBox}>
-            {!videoId && <p className="p-6 text-white">{t("영상 주소가 올바르지 않습니다. 교수자에게 문의하세요.")}</p>}
+            {notYet ? (
+              <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-white">
+                <p className="text-lg font-bold">{t("아직 학습 기간이 아닙니다.")}</p>
+                <p className="text-sm text-slate-300">{t("{date} 부터 볼 수 있습니다.", { date: formatDateTime(lecture.available_from) })}</p>
+              </div>
+            ) : !videoId && <p className="p-6 text-white">{t("영상 주소가 올바르지 않습니다. 교수자에게 문의하세요.")}</p>}
           </div>
 
+          {notice && <p className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-800">{notice}</p>}
           <ErrorBox error={error} />
 
           <div className="card mt-4">
             <div className="flex flex-wrap gap-1.5">
               <span className="chip bg-blue-50 text-blue-700">{t("{week}주차", { week: lecture.week })}</span>
-              {done ? (
-                <span className="chip bg-green-50 text-green-700">{t("✓ 완료")}</span>
-              ) : (
-                <span className="chip bg-sky-50 text-sky-600">{t("이번 시청")} {pct}%</span>
-              )}
+              <span className={`chip ${ATTEND[status].cls}`}>{ATTEND[status].label}</span>
+              {blockSeek && <span className="chip bg-slate-100 text-slate-600">{t("건너뛰기 불가")}</span>}
             </div>
             <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{lecture.title}</h1>
             <p className="mt-1 text-sm text-slate-500">
               {course?.title}
               {course?.instructor?.name && <> · {t("{name} 교수", { name: course.instructor.name })}</>}
             </p>
+            {(lecture.available_from || lecture.due_at) && (
+              <p className="mt-2 text-sm text-slate-600">
+                🗓 {t("학습 기간")}: {lecture.available_from ? formatDateTime(lecture.available_from) : t("지금부터")} ~ {lecture.due_at ? formatDateTime(lecture.due_at) : t("제한 없음")}
+                <span className="text-xs text-slate-400"> {t("· 기간이 지나서 다 보면 지각으로 처리됩니다.")}</span>
+              </p>
+            )}
 
-            <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-slate-50 p-4 sm:flex-row sm:items-center">
-              <div className="flex-1">
-                {done ? (
-                  <p className="text-sm font-semibold text-green-700">{t("✓ 시청 완료된 강의입니다.")}</p>
-                ) : (
-                  <>
-                    <p className="text-sm text-slate-700">
-                      {t("이번 시청")} <b className="text-blue-700">{pct}%</b>
-                      <span className="text-slate-400"> {t("· 90% 이상 시청하면 자동으로 완료 처리됩니다.")}</span>
-                    </p>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
-                      <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${Math.min(100, (pct / 90) * 100)}%` }} />
-                    </div>
-                  </>
-                )}
-              </div>
+            <div className="mt-5 rounded-2xl bg-slate-50 p-4">
               {done ? (
-                <button className="btn-ghost min-h-9 text-xs text-slate-400" onClick={unmarkDone}>{t("완료 취소")}</button>
+                <p className="text-sm font-semibold text-green-700">
+                  {done.manual ? t("✓ 교수자가 출석을 인정한 강의입니다.") : t("✓ 시청 완료된 강의입니다.")}
+                  <span className="ml-1 font-normal text-slate-500">{formatDateTime(done.completed_at)}</span>
+                </p>
               ) : (
-                <button className="btn-secondary" onClick={markDone}>{t("시청 완료로 표시")}</button>
+                <>
+                  <p className="text-sm text-slate-700">
+                    {t("누적 시청")} <b className="text-blue-700">{pct}%</b>
+                    {duration > 0 && <span className="text-slate-500"> ({fmtTime(watched)} / {fmtTime(duration)})</span>}
+                    <span className="text-slate-400"> {t("· {ratio}% 이상 보면 자동으로 출석 처리됩니다. 나눠서 봐도 이어서 쌓입니다.", { ratio })}</span>
+                  </p>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+                    <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${Math.min(100, (pct / ratio) * 100)}%` }} />
+                  </div>
+                </>
               )}
             </div>
 
             {lecture.description && (
               <p className="mt-5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{lecture.description}</p>
             )}
+
+            <MaterialList lectureId={lecture.id} className="mt-5" />
           </div>
 
           {/* 이전·다음 강의 */}
@@ -228,6 +313,7 @@ export default function LectureWatch() {
           <ol className="divide-y divide-slate-50 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
             {siblings.map((l, i) => {
               const active = l.id === lecture.id
+              const st = attendanceOf(l, doneOf(l), now)
               return (
                 <li key={l.id}>
                   <Link
@@ -241,7 +327,7 @@ export default function LectureWatch() {
                       <span className={`line-clamp-2 text-sm font-semibold ${active ? 'text-blue-800' : 'text-slate-800'}`}>{l.title}</span>
                       <span className="mt-0.5 flex items-center gap-1.5 text-xs">
                         <span className="text-slate-400">{t("{week}주차", { week: l.week })}</span>
-                        {isDone(l) && <span className="font-semibold text-green-600">{t("✓ 완료")}</span>}
+                        {st !== 'open' && st !== 'pending' && <span className={`rounded px-1 font-semibold ${ATTEND[st].cls}`}>{ATTEND[st].label}</span>}
                       </span>
                     </span>
                   </Link>

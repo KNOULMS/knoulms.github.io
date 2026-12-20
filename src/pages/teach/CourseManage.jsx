@@ -8,6 +8,9 @@ import LectureManager from './LectureManager'
 import AssignmentManager from './AssignmentManager'
 import QuizManager from './QuizManager'
 import Gradebook from './Gradebook'
+import LearningStatus from './LearningStatus'
+import CourseSettings from './CourseSettings'
+import { EvaluationResult } from '../student/Evaluation'
 import Notices from '../../components/Notices'
 import Board from '../../components/Board'
 import { t } from '../../i18n'
@@ -18,7 +21,9 @@ const TABS = [
   { key: 'quizzes', label: '퀴즈' },
   { key: 'notices', label: '공지' },
   { key: 'board', label: '질문 게시판' },
+  { key: 'progress', label: '학습 현황·출석부' },
   { key: 'students', label: '수강생·성적' },
+  { key: 'evaluation', label: '강의 평가' },
   { key: 'info', label: '강좌 정보' },
 ]
 
@@ -88,8 +93,9 @@ export default function CourseManage() {
 
       {current.key === 'lectures' && <LectureManager courseId={course.id} />}
       {current.key === 'info' && (
-        <div className="max-w-2xl">
+        <div className="max-w-2xl space-y-6">
           <CourseForm course={course} onSaved={setCourse} />
+          <CourseSettings course={course} onSaved={setCourse} />
         </div>
       )}
       {current.key === 'assignments' && <AssignmentManager courseId={course.id} />}
@@ -97,6 +103,8 @@ export default function CourseManage() {
       {current.key === 'notices' && <Notices courseId={course.id} canEdit />}
       {current.key === 'board' && <Board courseId={course.id} canModerate />}
       {current.key === 'students' && <Gradebook courseId={course.id} />}
+      {current.key === 'progress' && <LearningStatus courseId={course.id} />}
+      {current.key === 'evaluation' && <EvaluationResult course={course} onCourse={setCourse} />}
     </div>
   )
 }

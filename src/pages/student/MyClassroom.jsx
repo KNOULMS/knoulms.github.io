@@ -7,6 +7,7 @@ import ProgressBar from '../../components/ProgressBar'
 import Avatar from '../../components/Avatar'
 import { groupByDepartment } from '../../lib/departments'
 import { t } from '../../i18n'
+import StudentDashboard from '../../components/StudentDashboard'
 
 const COURSE = 'id, title, status, created_at, instructor_id, lectures(id)'
 
@@ -95,6 +96,7 @@ export default function MyClassroom() {
   return (
     <div>
       <h1 className="page-title">{t("내 강의실")}</h1>
+      <div className="mb-8"><StudentDashboard /></div>
       <ErrorBox error={error} />
       {!items ? (
         <Loading />

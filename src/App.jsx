@@ -12,6 +12,7 @@ import { CourseNew } from './pages/teach/CourseForm'
 import CourseManage from './pages/teach/CourseManage'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminCourses from './pages/admin/AdminCourses'
+import AdminStats from './pages/admin/AdminStats'
 import CourseList from './pages/student/CourseList'
 import CourseDetail from './pages/student/CourseDetail'
 import MyClassroom from './pages/student/MyClassroom'
@@ -55,6 +56,7 @@ export default function App() {
         {/* 관리자 */}
         <Route path="admin/users" element={<ProtectedRoute roles={ADMIN}><AdminUsers /></ProtectedRoute>} />
         <Route path="admin/courses" element={<ProtectedRoute roles={ADMIN}><AdminCourses /></ProtectedRoute>} />
+        <Route path="admin/stats" element={<ProtectedRoute roles={ADMIN}><AdminStats /></ProtectedRoute>} />
 
         {/* 사용 매뉴얼 (로그인 없이 열람) */}
         <Route path="manual" element={<Manual />} />

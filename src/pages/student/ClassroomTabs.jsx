@@ -84,17 +84,26 @@ export function QuizList({ courseId }) {
         <Empty>{t("등록된 퀴즈가 없습니다.")}</Empty>
       ) : (
         visible.map((q) => {
-          const at = q.quiz_attempts?.[0]
+          const at = (q.quiz_attempts ?? []).reduce((m, a) => (!m || a.score > m.score ? a : m), null)
+          const used = q.quiz_attempts?.length ?? 0
+          const more = used < (q.max_attempts ?? 1) && !(q.due_at && new Date() > new Date(q.due_at))
           return (
             <Link key={q.id} to={`/quizzes/${q.id}`} className="card flex items-center gap-3 p-4 transition hover:border-blue-300">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{q.title}</p>
-                <p className="text-xs text-slate-500">{t("{n}문항", { n: q.quiz_questions?.[0]?.count ?? 0 })}</p>
+                <p className="text-xs text-slate-500">
+                  {t("{n}문항", { n: q.quiz_questions?.[0]?.count ?? 0 })}
+                  {q.time_limit_min ? ` · ${t("제한 {n}분", { n: q.time_limit_min })}` : ''}
+                  {(q.max_attempts ?? 1) > 1 ? ` · ${t("응시 {used}/{max}회", { used, max: q.max_attempts })}` : ''}
+                  {q.due_at ? ` · ${t("마감 {due}", { due: formatDateTime(q.due_at) })}` : ''}
+                </p>
               </div>
               {at ? (
                 <span className="shrink-0 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                  {t("{score}/{max_score}점", { score: at.score, max_score: at.max_score })}
+                  {t("{score}/{max_score}점", { score: at.score, max_score: at.max_score })}{more ? ` · ${t("재응시 가능")}` : ''}
                 </span>
+              ) : q.due_at && new Date() > new Date(q.due_at) ? (
+                <span className="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">{t("마감")}</span>
               ) : (
                 <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{t("응시하기")}</span>
               )}

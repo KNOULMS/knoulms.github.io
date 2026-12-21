@@ -6,6 +6,7 @@ import knouLogo from '../assets/knou-logo.png'
 import { t } from '../i18n'
 import LanguageMenu from './LanguageMenu'
 import NotificationBell from './NotificationBell'
+import ChatBot from './ChatBot'
 
 const MENUS = {
   student: [
@@ -171,6 +172,7 @@ export default function Layout() {
           </div>
         </div>
       </footer>
+      <ChatBot />
     </div>
   )
 }

@@ -1,0 +1,22 @@
+// 매뉴얼 챗봇 — '한국어': [English, 简体中文, 日本語]
+export default {
+  '매뉴얼 도우미': ['Help assistant', '使用帮助助手', 'マニュアルアシスタント'],
+  'LMS 사용법을 물어보세요': ['Ask how to use the LMS', '询问 LMS 的使用方法', 'LMSの使い方を質問してください'],
+  '닫기': ['Close', '关闭', '閉じる'],
+  '새 대화': ['New chat', '新对话', '新しい会話'],
+  '안녕하세요! LMS 사용 매뉴얼 도우미입니다. 수강신청, 강의 시청, 과제·퀴즈, 성적 등 사용법을 물어보세요.': ['Hello! I am the LMS help assistant. Ask me how to enroll, watch lectures, do assignments and quizzes, check grades and more.', '您好！我是 LMS 使用帮助助手。可以询问选课、观看课程、作业·测验、成绩等使用方法。', 'こんにちは！LMSマニュアルアシスタントです。受講申請、講義視聴、課題・クイズ、成績などの使い方を質問してください。'],
+  '수강신청은 어떻게 하나요?': ['How do I enroll in a course?', '如何选课？', '受講申請はどうすればいいですか？'],
+  '출석은 어떻게 인정되나요?': ['How is attendance counted?', '出勤是如何认定的？', '出席はどのように認められますか？'],
+  '과제는 어디서 제출하나요?': ['Where do I submit assignments?', '在哪里提交作业？', '課題はどこで提出しますか？'],
+  '교수자 권한은 어떻게 받나요?': ['How do I get instructor access?', '如何获得教师权限？', '教員権限はどうやってもらえますか？'],
+  '답변 작성 중': ['Writing an answer', '正在生成回答', '回答を作成中'],
+  '질문을 입력하세요': ['Type your question', '请输入问题', '質問を入力してください'],
+  '보내기': ['Send', '发送', '送信'],
+  'AI 답변은 틀릴 수 있습니다. 정확한 내용은 사용 매뉴얼을 확인하세요.': ['AI answers may be wrong. Check the user manual for exact details.', 'AI 回答可能有误，准确内容请查看使用手册。', 'AIの回答は間違っている場合があります。正確な内容はマニュアルをご確認ください。'],
+  '매뉴얼 도우미 열기': ['Open help assistant', '打开使用帮助助手', 'マニュアルアシスタントを開く'],
+  '매뉴얼 도우미 닫기': ['Close help assistant', '关闭使用帮助助手', 'マニュアルアシスタントを閉じる'],
+  '답변을 받지 못했습니다. 다시 질문해 주세요.': ['No answer was received. Please ask again.', '未收到回答，请重新提问。', '回答を受け取れませんでした。もう一度質問してください。'],
+  '질문이 너무 많습니다. 잠시 후 다시 시도해 주세요.': ['Too many questions. Please try again shortly.', '提问过多，请稍后再试。', '質問が多すぎます。しばらくしてからもう一度お試しください。'],
+  '답변이 너무 오래 걸립니다. 잠시 후 다시 시도해 주세요.': ['The answer is taking too long. Please try again shortly.', '回答时间过长，请稍后再试。', '回答に時間がかかりすぎています。しばらくしてからもう一度お試しください。'],
+  '챗봇에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.': ['Could not reach the assistant. Please try again shortly.', '无法连接助手，请稍后再试。', 'アシスタントに接続できませんでした。しばらくしてからもう一度お試しください。'],
+}

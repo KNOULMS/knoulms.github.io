@@ -30,6 +30,9 @@ jobs:
           # 저장소 Settings → Secrets and variables → Actions 에 등록한 값
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          # 매뉴얼 챗봇 (Flowise). Variables 탭에 등록. 비어 있으면 챗봇이 숨겨짐
+          VITE_FLOWISE_HOST: ${{ vars.VITE_FLOWISE_HOST }}
+          VITE_FLOWISE_CHATFLOW_ID: ${{ vars.VITE_FLOWISE_CHATFLOW_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

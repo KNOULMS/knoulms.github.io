@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { ErrorBox, formatDateTime } from './ui'
+import Markdown from './Markdown'
+import { t } from '../i18n'
+
+const CHECK_MS = 15000
+
+const STATUS = {
+  processing: { label: 'AI 정리 작성 중', cls: 'bg-sky-50 text-sky-800' },
+  draft: { label: 'AI 정리 확인 필요', cls: 'bg-amber-50 text-amber-700' },
+  published: { label: 'AI 정리 공개 중', cls: 'bg-green-50 text-green-700' },
+  failed: { label: 'AI 정리 실패', cls: 'bg-red-50 text-red-700' },
+}
+
+// 서버 기능이 돌려주는 오류 코드 → 안내 문구
+const REASON = {
+  quota: 'AI 사용 한도를 넘었습니다. 잠시 후 다시 만들어 주세요.',
+  timeout: '시간 안에 정리를 끝내지 못했습니다. 다시 만들어 주세요.',
+  key: 'AI 키가 올바르지 않습니다. 관리자에게 문의하세요.',
+  no_key: 'AI 키가 등록되지 않았습니다. 관리자에게 문의하세요.',
+  forbidden: '담당 교수자만 할 수 있습니다.',
+  ai: 'AI가 영상을 읽지 못했습니다. YouTube에서 “공개” 영상인지 확인한 뒤 다시 만들어 주세요.',
+}
+const FALLBACK = 'AI 정리를 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+
+async function callAi(action, lectureId) {
+  const { error } = await supabase.functions.invoke('lecture-summary', { body: { action, lecture_id: lectureId } })
+  if (!error) return null
+  const body = await error.context?.json?.().catch(() => null)
+  return { message: t(REASON[body?.error] ?? FALLBACK) }
+}
+
+// 교수자: 강좌 강의들의 AI 정리 상태. 작성 중인 것이 있으면 끝날 때까지 확인
+export function useSummaries(lectures) {
+  const [rows, setRows] = useState({})
+  const [ready, setReady] = useState(false) // SQL 실행 전이면 기능을 숨김
+  const [errors, setErrors] = useState({}) // 강의별 요청 오류
+  const ids = (lectures ?? []).map((l) => l.id).join(',')
+
+  const load = useCallback(async () => {
+    if (!ids) return
+    const { data, error } = await supabase.from('lecture_summaries')
+      .select('lecture_id, status, content, error, started_at, updated_at').in('lecture_id', ids.split(','))
+    if (error) return
+    setReady(true)
+    setRows(Object.fromEntries(data.map((r) => [r.lecture_id, r])))
+  }, [ids])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const waiting = Object.values(rows).filter((r) => r.status === 'processing').map((r) => r.lecture_id).join(',')
+  useEffect(() => {
+    if (!waiting) return
+    const id = setInterval(async () => {
+      if (document.visibilityState === 'hidden') return
+      await Promise.all(waiting.split(',').map((x) => callAi('check', Number(x))))
+      load()
+    }, CHECK_MS)
+    return () => clearInterval(id)
+  }, [waiting, load])
+
+  const start = async (lectureId) => {
+    setErrors((e) => ({ ...e, [lectureId]: null }))
+    const error = await callAi('start', lectureId)
+    setErrors((e) => ({ ...e, [lectureId]: error }))
+    await load()
+  }
+  const save = async (lectureId, content, status) => {
+    const { error } = await supabase.from('lecture_summaries').update({ content, status }).eq('lecture_id', lectureId).select('lecture_id').single()
+    setErrors((e) => ({ ...e, [lectureId]: error }))
+    await load()
+    return !error
+  }
+  return { rows, ready, errors, start, save }
+}
+
+export function SummaryChip({ row }) {
+  if (!row) return null
+  const s = STATUS[row.status]
+  return <span className={`chip mt-1 ${s.cls}`}>{t(s.label)}</span>
+}
+
+// 교수자: 초안 확인·수정·공개
+export function SummaryEditor({ lectureId, summaries }) {
+  const row = summaries.rows[lectureId]
+  const [text, setText] = useState(row?.content ?? '')
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const error = summaries.errors[lectureId]
+  const dirty = !!row && text !== row.content
+
+  const run = async (fn) => {
+    setBusy(true)
+    await fn()
+    setBusy(false)
+  }
+  const save = (status) => run(async () => {
+    if (await summaries.save(lectureId, text, status)) setEditing(false)
+  })
+  const make = () => {
+    if (row?.content && !confirm(t('AI가 처음부터 다시 씁니다. 지금 내용은 지워지고 학생에게도 보이지 않게 됩니다. 계속할까요?'))) return
+    run(() => summaries.start(lectureId))
+  }
+
+  return (
+    <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3 text-sm">
+      <p className="text-xs font-semibold text-slate-600">✨ {t('AI 강의 정리')}</p>
+      <ErrorBox error={error} />
+
+      {!row && (
+        <>
+          <p className="text-slate-600">{t('아직 정리가 없습니다. AI가 영상을 읽고 초안을 만듭니다. 확인하고 공개하기 전에는 학생에게 보이지 않습니다.')}</p>
+          <button type="button" className="btn-primary" disabled={busy} onClick={make}>{busy ? t('요청 중…') : t('AI 정리 만들기')}</button>
+        </>
+      )}
+
+      {row?.status === 'processing' && (
+        <p className="text-slate-600" role="status">{t('AI가 영상을 읽고 있습니다. 몇 분 걸리며, 이 화면을 나가도 계속됩니다. 끝나면 🔔 알림으로 알려 드립니다.')}</p>
+      )}
+
+      {row?.status === 'failed' && (
+        <>
+          <p className="text-red-700">{t(REASON[row.error] ?? REASON.ai)}</p>
+          <button type="button" className="btn-primary" disabled={busy} onClick={make}>{busy ? t('요청 중…') : t('다시 만들기')}</button>
+        </>
+      )}
+
+      {(row?.status === 'draft' || row?.status === 'published') && (
+        <>
+          <p className={`text-xs ${row.status === 'published' ? 'text-green-700' : 'text-amber-700'}`}>
+            {row.status === 'published'
+              ? t('시청을 완료한 학생에게 보이고 있습니다.')
+              : t('AI가 쓴 초안입니다. 영상과 맞는지 확인해 주세요. 공개하기 전에는 학생에게 보이지 않습니다.')}
+          </p>
+          {editing ? (
+            <textarea className="input min-h-80 font-mono text-xs leading-relaxed" aria-label={t('강의 정리 내용')} value={text} onChange={(e) => setText(e.target.value)} />
+          ) : (
+            <div className="max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 leading-relaxed text-slate-700"><Markdown text={text} /></div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {row.status === 'draft' && <button type="button" className="btn-primary" disabled={busy || !text.trim()} onClick={() => save('published')}>{t('학생에게 공개')}</button>}
+            {dirty && <button type="button" className={row.status === 'draft' ? 'btn-secondary' : 'btn-primary'} disabled={busy || !text.trim()} onClick={() => save(row.status)}>{t('수정 저장')}</button>}
+            <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditing(!editing)}>{editing ? t('미리보기') : t('내용 수정')}</button>
+            {row.status === 'published' && <button type="button" className="btn-secondary" disabled={busy} onClick={() => save('draft')}>{t('공개 취소')}</button>}
+            <button type="button" className="btn-ghost" disabled={busy} onClick={make}>{t('다시 만들기')}</button>
+            {dirty && <span className="text-xs text-amber-700">{t('저장하지 않은 수정이 있습니다.')}</span>}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+// 학생: 시청을 완료하면 열리는 강의 정리. 공개된 정리가 없으면 아무것도 표시하지 않음
+export function SummaryView({ lectureId, done }) {
+  const [row, setRow] = useState(null)
+  const [locked, setLocked] = useState(false)
+
+  useEffect(() => {
+    let stale = false
+    setRow(null)
+    setLocked(false)
+    ;(async () => {
+      if (done) {
+        const { data } = await supabase.from('lecture_summaries').select('content, published_at').eq('lecture_id', lectureId).eq('status', 'published').maybeSingle()
+        if (!stale) setRow(data)
+      } else {
+        const { data } = await supabase.rpc('has_lecture_summary', { p_lecture_id: lectureId })
+        if (!stale) setLocked(data === true)
+      }
+    })()
+    return () => {
+      stale = true
+    }
+  }, [lectureId, done])
+
+  if (!row && !locked) return null
+  return (
+    <section className="card mt-4">
+      <h2 className="font-bold text-slate-900">📒 {t('강의 정리')}</h2>
+      {row ? (
+        <>
+          <div className="mt-3 text-sm leading-relaxed text-slate-700"><Markdown text={row.content} /></div>
+          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-400">
+            {t('AI가 쓰고 교수자가 확인한 정리입니다.')} {formatDateTime(row.published_at)}
+          </p>
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-slate-500">🔒 {t('강의 시청을 완료하면 볼 수 있습니다.')}</p>
+      )}
+    </section>
+  )
+}

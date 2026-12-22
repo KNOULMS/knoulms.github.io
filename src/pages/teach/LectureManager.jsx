@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { SummaryChip, SummaryEditor, useSummaries } from '../../components/LectureSummary'
 import { getYoutubeId, youtubeThumb } from '../../lib/youtube'
 import { Empty, ErrorBox, Loading, formatDateTime } from '../../components/ui'
 import { MaterialEditor } from '../../components/Materials'
@@ -16,6 +17,9 @@ export default function LectureManager({ courseId }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [openMat, setOpenMat] = useState(null) // 자료 편집 중인 강의 id
+
+  const [openSum, setOpenSum] = useState(null) // AI 정리를 펼친 강의 id
+  const summaries = useSummaries(lectures)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -66,11 +70,14 @@ export default function LectureManager({ courseId }) {
       youtube_url: form.youtube_url.trim(),
       description: form.description.trim(),
     }
-    const { error } = editingId
-      ? await supabase.from('lectures').update(values).eq('id', editingId)
-      : await supabase.from('lectures').insert({ ...values, course_id: courseId })
+    const before = lectures?.find((l) => l.id === editingId)
+    const { data: saved, error } = editingId
+      ? await supabase.from('lectures').update(values).eq('id', editingId).select('id').single()
+      : await supabase.from('lectures').insert({ ...values, course_id: courseId }).select('id').single()
     setBusy(false)
     if (error) return setError(error)
+    // 새 강의이거나 영상이 바뀌었으면 AI 정리를 자동으로 요청
+    if (!before || getYoutubeId(before.youtube_url) !== getYoutubeId(values.youtube_url)) summaries.start(saved.id)
     setEditingId(null)
     setForm({ ...EMPTY, week: values.week, available_from: form.available_from, due_at: form.due_at })
     load()
@@ -151,6 +158,7 @@ export default function LectureManager({ courseId }) {
                     <img src={youtubeThumb(l.youtube_url)} alt="" className="hidden aspect-video w-28 shrink-0 rounded-md object-cover sm:block" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{l.title}</p>
+                      {summaries.ready && <SummaryChip row={summaries.rows[l.id]} />}
                       {l.description && <p className="truncate text-xs text-slate-500">{l.description}</p>}
                       {(l.available_from || l.due_at) && (
                         <p className="truncate text-xs text-blue-700">🗓 {l.available_from ? formatDateTime(l.available_from) : t("지금부터")} ~ {l.due_at ? formatDateTime(l.due_at) : t("제한 없음")}</p>
@@ -158,11 +166,13 @@ export default function LectureManager({ courseId }) {
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
                       <button className="btn-ghost px-3 py-1.5 text-xs" onClick={() => setOpenMat(openMat === l.id ? null : l.id)}>{t("자료")}</button>
+                      {summaries.ready && <button className="btn-ghost px-3 py-1.5 text-xs" aria-expanded={openSum === l.id} onClick={() => setOpenSum(openSum === l.id ? null : l.id)}>{t("AI 정리")}</button>}
                       <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => startEdit(l)}>{t("수정")}</button>
                       <button className="rounded-lg px-3 py-1.5 text-xs text-red-600 hover:bg-red-50" onClick={() => remove(l)}>{t("삭제")}</button>
                     </div>
                     </div>
                     {openMat === l.id && <MaterialEditor lecture={l} />}
+                    {openSum === l.id && <SummaryEditor key={`${l.id}-${summaries.rows[l.id]?.started_at}-${summaries.rows[l.id]?.status === 'processing'}`} lectureId={l.id} summaries={summaries} />}
                   </li>
                 ))}
               </ul>

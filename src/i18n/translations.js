@@ -7,8 +7,9 @@ import manual from './manual.js'
 import advanced from './advanced.js'
 import chatbot from './chatbot.js'
 import manual2 from './manual2.js'
+import summary from './summary.js'
 
 export const TRANSLATIONS = {}
-for (const dict of [common, teach, manual, advanced, chatbot, manual2]) {
+for (const dict of [common, teach, manual, advanced, chatbot, manual2, summary]) {
   for (const [ko, [en, zh, ja]] of Object.entries(dict)) TRANSLATIONS[ko] = { en, zh, ja }
 }

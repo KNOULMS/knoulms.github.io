@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import Markdown from './Markdown'
 import { t } from '../i18n'
 
 // 매뉴얼 챗봇 (모든 화면 오른쪽 아래)
@@ -179,7 +180,7 @@ export default function ChatBot() {
   )
 }
 
-// 말풍선. 봇 답변은 간단한 마크다운(줄바꿈, - 목록, **굵게**, 링크)만 처리
+// 말풍선. 봇 답변은 마크다운으로 표시
 function Bubble({ role, text, error }) {
   const mine = role === 'user'
   return (
@@ -197,60 +198,4 @@ function Bubble({ role, text, error }) {
       </div>
     </div>
   )
-}
-
-function Markdown({ text }) {
-  const blocks = []
-  let list = null
-  text.split('\n').forEach((raw, i) => {
-    const line = raw.trimEnd()
-    const item = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/)
-    if (item) {
-      if (!list) { list = { ordered: /^\s*\d/.test(line), items: [] }; blocks.push(list) }
-      list.items.push(item[1])
-      return
-    }
-    list = null
-    if (!line.trim()) return
-    blocks.push({ text: line.replace(/^#{1,6}\s+/, ''), heading: /^#{1,6}\s/.test(line), key: i })
-  })
-  return (
-    <div className="space-y-1.5">
-      {blocks.map((b, i) =>
-        b.items ? (
-          b.ordered ? (
-            <ol key={i} className="list-decimal space-y-0.5 pl-5">{b.items.map((x, j) => <li key={j}><Inline text={x} /></li>)}</ol>
-          ) : (
-            <ul key={i} className="list-disc space-y-0.5 pl-5">{b.items.map((x, j) => <li key={j}><Inline text={x} /></li>)}</ul>
-          )
-        ) : (
-          <p key={i} className={b.heading ? 'font-bold' : ''}><Inline text={b.text} /></p>
-        ),
-      )}
-    </div>
-  )
-}
-
-// **굵게**, [글](주소), 맨 주소 — 링크는 http(s) 와 사이트 안 주소(#/...)만 허용
-function Inline({ text }) {
-  const parts = []
-  const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\(((?:https?:\/\/|#\/)[^)\s]+)\)|(https?:\/\/[^\s)]+)/g
-  let last = 0
-  let m
-  while ((m = re.exec(text))) {
-    if (m.index > last) parts.push(text.slice(last, m.index))
-    if (m[1]) parts.push(<strong key={m.index}>{m[1]}</strong>)
-    else {
-      const href = m[3] ?? m[4]
-      const external = href.startsWith('http')
-      parts.push(
-        <a key={m.index} href={href} className="font-medium text-blue-700 underline" {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
-          {m[2] ?? href}
-        </a>,
-      )
-    }
-    last = m.index + m[0].length
-  }
-  if (last < text.length) parts.push(text.slice(last))
-  return <>{parts}</>
 }

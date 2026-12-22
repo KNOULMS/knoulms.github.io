@@ -8,6 +8,7 @@ import { loadYoutubeApi } from '../../lib/youtubeApi'
 import { ErrorBox, Loading, formatDateTime } from '../../components/ui'
 import { ATTEND, attendanceOf, sortLectures } from '../../lib/learning'
 import { MaterialList } from '../../components/Materials'
+import { SummaryView } from '../../components/LectureSummary'
 import { t } from '../../i18n'
 
 const TICK = 1 // 초
@@ -292,6 +293,8 @@ export default function LectureWatch() {
 
             <MaterialList lectureId={lecture.id} className="mt-5" />
           </div>
+
+          <SummaryView lectureId={lecture.id} done={!!done} />
 
           {/* 이전·다음 강의 */}
           <div className="mt-4 grid grid-cols-2 gap-2">

@@ -52,4 +52,6 @@ export default {
   'AxCMS가 문서를 처리하지 못했습니다. [다시 올리기]를 눌러 주세요.': ['AxCMS could not process the document. Press [Send again].', 'AxCMS 未能处理该文档，请点击 [重新上传]。', 'AxCMSが文書を処理できませんでした。[もう一度登録]を押してください。'],
   '다시 시도': ['Try again', '重试', '再試行'],
   '다시 올리기': ['Send again', '重新上传', 'もう一度登録'],
+  'Google AI 서버가 붐벼 정리를 끝내지 못했습니다. 영상에는 문제가 없습니다. 잠시 후 다시 만들어 주세요.': ['Google AI servers were too busy to finish the summary. There is nothing wrong with the video. Please create it again later.', 'Google AI 服务器繁忙，未能完成摘要。视频没有问题，请稍后重新生成。', 'Google AIのサーバーが混み合い、要約を完了できませんでした。動画に問題はありません。しばらくしてから作り直してください。'],
+  '정리가 너무 길어 중간에 끊겼습니다. 다시 만들어 주세요.': ['The summary was too long and was cut off. Please create it again.', '摘要过长，中途被截断，请重新生成。', '要約が長すぎて途中で切れました。作り直してください。'],
 }

@@ -16,6 +16,8 @@ const POLL_MS = 10_000
 const ROUND_MS = 100_000 // 무료 요금제의 함수 실행 한도(150초)보다 짧게 끊어서 이어 감
 const MAX_ROUNDS = 20 // 약 30분
 const STALE_MS = 40 * 60_000 // 이보다 오래된 '작성 중'은 멈춘 것으로 봄
+const RETRY_MS = 20_000 // Gemini 가 붐빌 때 다시 시도하는 간격
+const BUSY_MS = 25 * 60_000 // 이만큼 계속 붐비면 그만둠
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -181,8 +183,36 @@ async function axSync(lecture: Lecture, courseTitle: string) {
   return 'processing'
 }
 
+// Gemini 에 정리를 요청. 작업 번호나 실패 이유를 돌려줌 (busy = 서버가 붐빔, 다시 시도하면 됨)
+async function launch(lecture: Lecture, courseTitle: string): Promise<{ id?: string; code?: string }> {
+  try {
+    const res = await gemini('', {
+      method: 'POST',
+      body: JSON.stringify({
+        model: MODEL,
+        background: true,
+        system_instruction: SYSTEM,
+        input: [
+          { type: 'text', text: `강좌: ${courseTitle}\n강의 제목: ${lecture.title}\n이 강의 영상을 형식에 맞춰 정리해 줘.` },
+          { type: 'video', uri: `https://www.youtube.com/watch?v=${youtubeId(lecture.youtube_url)}` },
+        ],
+      }),
+    })
+    if (res.ok) {
+      const { id } = await res.json()
+      return id ? { id } : { code: 'ai' }
+    }
+    console.error('start', res.status, (await res.text()).slice(0, 1000))
+    return { code: res.status >= 500 ? 'busy' : res.status === 429 ? 'quota' : res.status === 401 || res.status === 403 ? 'key' : 'ai' }
+  } catch (e) {
+    console.error('start', e)
+    return { code: 'busy' }
+  }
+}
+
 // 끝난 작업이면 결과를 저장. 아직이면 false
-async function collect(lectureId: number): Promise<boolean> {
+//  relaunch 를 주면(watch 만) Gemini 가 붐벼서 실패했을 때 다시 요청함
+async function collect(lectureId: number, relaunch?: () => ReturnType<typeof launch>): Promise<boolean> {
   const { data: row, error } = await db.from('lecture_summaries').select('status, interaction_id, started_at').eq('lecture_id', lectureId).maybeSingle()
   if (error) throw error
   if (!row || row.status !== 'processing') return true
@@ -195,8 +225,19 @@ async function collect(lectureId: number): Promise<boolean> {
     if (error) throw error
     return true
   }
-  const stale = Date.now() - new Date(row.started_at).getTime() > STALE_MS
-  if (!row.interaction_id) return stale ? save({ status: 'failed', error: 'timeout' }) : false
+  const age = Date.now() - new Date(row.started_at).getTime()
+  const stale = age > STALE_MS
+  const busy = async () => {
+    if (age > BUSY_MS) return save({ status: 'failed', error: 'busy' })
+    if (!relaunch) return false
+    await sleep(RETRY_MS)
+    const made = await relaunch()
+    console.log('retry', lectureId, made.id ? 'ok' : made.code)
+    if (made.id) await save({ interaction_id: made.id })
+    else if (made.code !== 'busy') return save({ status: 'failed', error: made.code })
+    return false
+  }
+  if (!row.interaction_id) return busy()
 
   const res = await gemini('/' + encodeURIComponent(row.interaction_id))
   if (!res.ok) {
@@ -221,17 +262,19 @@ async function collect(lectureId: number): Promise<boolean> {
     if (content) return save({ status: 'draft', content, notes, error: '' })
   }
   console.error('failed', lectureId, data.status, JSON.stringify(data.errors ?? data.error ?? {}).slice(0, 500))
-  const quota = JSON.stringify(data.errors ?? data.error ?? '').includes('RESOURCE_EXHAUSTED')
-  return save({ status: 'failed', error: quota ? 'quota' : 'ai' })
+  const reason = JSON.stringify(data.errors ?? data.error ?? '')
+  if (/UNAVAILABLE|INTERNAL|DEADLINE_EXCEEDED/.test(reason)) return busy()
+  return save({ status: 'failed', error: reason.includes('RESOURCE_EXHAUSTED') ? 'quota' : data.status === 'incomplete' ? 'long' : 'ai' })
 }
 
 // 끝날 때까지 확인. 실행 한도 전에 자신을 다시 불러 이어 감
-async function watch(lectureId: number, round: number, headers: Record<string, string>) {
+async function watch(lecture: Lecture, courseTitle: string, round: number, headers: Record<string, string>) {
+  const lectureId = lecture.id
   const until = Date.now() + ROUND_MS
   while (Date.now() < until) {
     await sleep(POLL_MS)
     try {
-      if (await collect(lectureId)) return
+      if (await collect(lectureId, () => launch(lecture, courseTitle))) return
     } catch (e) {
       console.error('watch', e)
     }
@@ -274,7 +317,7 @@ Deno.serve(async (req) => {
 
     if (body.action === 'check') return json({ done: await collect(lectureId) })
     if (body.action === 'watch') {
-      later(watch(lectureId, Math.max(1, Number(body.round) || 1), headers))
+      later(watch(lecture, course.title, Math.max(1, Number(body.round) || 1), headers))
       return json({ ok: true })
     }
     if (['sync', 'unsync', 'doc'].includes(body.action)) {
@@ -294,8 +337,7 @@ Deno.serve(async (req) => {
     if (body.action !== 'start') return json({ error: 'bad_request' }, 400)
 
     if (!GEMINI_KEY) return json({ error: 'no_key' }, 500)
-    const vid = youtubeId(lecture.youtube_url)
-    if (!vid) return json({ error: 'bad_url' }, 400)
+    if (!youtubeId(lecture.youtube_url)) return json({ error: 'bad_url' }, 400)
 
     // 이미 작성 중이면 중복 요청(중복 비용) 막기
     const { data: old } = await db.from('lecture_summaries').select('status, started_at').eq('lecture_id', lectureId).maybeSingle()
@@ -317,33 +359,12 @@ Deno.serve(async (req) => {
         await axRemove(ax, await axFiles(ax, lectureId))
       })().catch((e) => console.error('axcms', e)))
     }
-    let res: Response
-    try {
-      res = await gemini('', {
-        method: 'POST',
-        body: JSON.stringify({
-          model: MODEL,
-          background: true,
-          system_instruction: SYSTEM,
-          input: [
-            { type: 'text', text: `강좌: ${course.title}\n강의 제목: ${lecture.title}\n이 강의 영상을 형식에 맞춰 정리해 줘.` },
-            { type: 'video', uri: `https://www.youtube.com/watch?v=${vid}` },
-          ],
-        }),
-      })
-    } catch (e) {
-      console.error('start', e)
-      return await fail('ai')
-    }
-    if (!res.ok) {
-      console.error('start', res.status, (await res.text()).slice(0, 1000))
-      return await fail(res.status === 429 ? 'quota' : res.status === 401 || res.status === 403 ? 'key' : 'ai')
-    }
-    const { id } = await res.json()
-    if (!id) return await fail('ai')
-    const saved = await db.from('lecture_summaries').update({ interaction_id: id }).eq('lecture_id', lectureId)
-    if (saved.error) throw saved.error
-    later(watch(lectureId, 1, headers))
+    const made = await launch(lecture, course.title)
+    if (made.id) {
+      const saved = await db.from('lecture_summaries').update({ interaction_id: made.id }).eq('lecture_id', lectureId)
+      if (saved.error) throw saved.error
+    } else if (made.code !== 'busy') return await fail(made.code!) // 붐비는 경우는 watch 가 다시 시도
+    later(watch(lecture, course.title, 1, headers))
     return json({ ok: true })
   } catch (e) {
     console.error(e)

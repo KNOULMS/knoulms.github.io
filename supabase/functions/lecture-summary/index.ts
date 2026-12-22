@@ -16,7 +16,7 @@ const POLL_MS = 10_000
 const ROUND_MS = 100_000 // 무료 요금제의 함수 실행 한도(150초)보다 짧게 끊어서 이어 감
 const MAX_ROUNDS = 20 // 약 30분
 const STALE_MS = 40 * 60_000 // 이보다 오래된 '작성 중'은 멈춘 것으로 봄
-const RETRY_MS = 20_000 // Gemini 가 붐빌 때 다시 시도하는 간격
+const RETRY_MS = 5 * 60_000 // Gemini 가 붐빌 때 다시 시도하는 간격. 실패한 요청도 하루 한도에 들어가므로 짧게 하지 않음
 const BUSY_MS = 25 * 60_000 // 이만큼 계속 붐비면 그만둠
 
 const cors = {
@@ -213,7 +213,7 @@ async function launch(lecture: Lecture, courseTitle: string): Promise<{ id?: str
 // 끝난 작업이면 결과를 저장. 아직이면 false
 //  relaunch 를 주면(watch 만) Gemini 가 붐벼서 실패했을 때 다시 요청함
 async function collect(lectureId: number, relaunch?: () => ReturnType<typeof launch>): Promise<boolean> {
-  const { data: row, error } = await db.from('lecture_summaries').select('status, interaction_id, started_at').eq('lecture_id', lectureId).maybeSingle()
+  const { data: row, error } = await db.from('lecture_summaries').select('status, interaction_id, started_at, updated_at').eq('lecture_id', lectureId).maybeSingle()
   if (error) throw error
   if (!row || row.status !== 'processing') return true
 
@@ -229,12 +229,12 @@ async function collect(lectureId: number, relaunch?: () => ReturnType<typeof lau
   const stale = age > STALE_MS
   const busy = async () => {
     if (age > BUSY_MS) return save({ status: 'failed', error: 'busy' })
-    if (!relaunch) return false
-    await sleep(RETRY_MS)
+    // updated_at = 마지막으로 요청한 시각 (저장할 때마다 DB 가 기록)
+    if (!relaunch || Date.now() - new Date(row.updated_at).getTime() < RETRY_MS) return false
     const made = await relaunch()
     console.log('retry', lectureId, made.id ? 'ok' : made.code)
-    if (made.id) await save({ interaction_id: made.id })
-    else if (made.code !== 'busy') return save({ status: 'failed', error: made.code })
+    if (!made.id && made.code !== 'busy') return save({ status: 'failed', error: made.code })
+    await save({ interaction_id: made.id ?? null })
     return false
   }
   if (!row.interaction_id) return busy()

@@ -7,6 +7,7 @@ import { Empty, ErrorBox, Loading } from '../../components/ui'
 import ProgressBar from '../../components/ProgressBar'
 import Notices from '../../components/Notices'
 import Board from '../../components/Board'
+import CourseChat from '../../components/CourseChat'
 import { AssignmentList, QuizList } from './ClassroomTabs'
 import { EvaluationForm } from './Evaluation'
 import { ATTEND, attendanceOf, countBy, sortLectures } from '../../lib/learning'
@@ -150,6 +151,8 @@ export default function Classroom() {
       {current.key === 'notices' && <Notices courseId={course.id} />}
       {current.key === 'board' && <Board courseId={course.id} />}
       {current.key === 'evaluation' && <EvaluationForm courseId={course.id} />}
+
+      <CourseChat courseId={course.id} courseTitle={course.title} />
     </div>
   )
 }

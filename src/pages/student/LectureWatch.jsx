@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { getYoutubeId } from '../../lib/youtube'
@@ -9,6 +9,7 @@ import { ErrorBox, Loading, formatDateTime } from '../../components/ui'
 import { ATTEND, attendanceOf, sortLectures } from '../../lib/learning'
 import { MaterialList } from '../../components/Materials'
 import { SummaryView } from '../../components/LectureSummary'
+import CourseChat from '../../components/CourseChat'
 import { t } from '../../i18n'
 
 const TICK = 1 // 초
@@ -25,6 +26,8 @@ const fmtTime = (s) => {
 // 학생: 강의 시청 — 실제 재생 시간을 저장하고, 출석 인정 비율 이상 보면 서버가 출석 처리
 export default function LectureWatch() {
   const { lectureId } = useParams()
+  const [params, setParams] = useSearchParams()
+  const jump = params.get('t') // 학습 AI 가 알려 준 장면(초)으로 이동
   const { user, role } = useAuth()
   const [state, setState] = useState(undefined) // { lecture, course, siblings, enrolled, doneMap, watch }
   const [done, setDone] = useState(null) // lecture_progress 행
@@ -34,6 +37,8 @@ export default function LectureWatch() {
   const [error, setError] = useState(null)
 
   const playerBox = useRef(null)
+  const playerRef = useRef(null)
+  const [playerReady, setPlayerReady] = useState(false)
   const rec = useRef({ watched: 0, position: 0, maxPos: 0, duration: 0, dirty: false, sinceSave: 0 })
 
   useEffect(() => {
@@ -150,6 +155,8 @@ export default function LectureWatch() {
           playerVars: { rel: 0, modestbranding: 1, playsinline: 1, start },
           events: {
             onReady: () => {
+              playerRef.current = player
+              setPlayerReady(true)
               r.duration = player.getDuration() || r.duration
               setDuration(r.duration)
               if (start > 5) setNotice(t("지난번 보던 {time} 부터 이어서 재생합니다.", { time: fmtTime(start) }))
@@ -197,9 +204,25 @@ export default function LectureWatch() {
     return () => {
       cancelled = true
       clearInterval(timer)
+      playerRef.current = null
+      setPlayerReady(false)
       player?.destroy?.()
     }
   }, [videoId, blockSeek])
+
+  // ?t=초 로 들어오면 그 장면으로 이동하고 주소에서 지움
+  useEffect(() => {
+    if (jump === null || !playerReady || !playerRef.current) return
+    const sec = Math.max(0, Math.floor(Number(jump)) || 0)
+    if (blockSeek && sec > rec.current.maxPos + 3) setNotice(t("이 강좌는 아직 보지 않은 부분으로 건너뛸 수 없습니다."))
+    else {
+      playerRef.current.seekTo(sec, true)
+      playerRef.current.playVideo()
+      setNotice('')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    setParams({}, { replace: true })
+  }, [jump, playerReady, blockSeek, setParams])
 
   if (state === undefined) return <Loading />
   if (state === null) {
@@ -340,6 +363,9 @@ export default function LectureWatch() {
           </ol>
         </aside>
       </div>
+
+      <CourseChat courseId={lecture.course_id} courseTitle={course?.title} lectureId={lecture.id}
+        getPosition={() => playerRef.current?.getCurrentTime?.() ?? rec.current.position} />
     </div>
   )
 }

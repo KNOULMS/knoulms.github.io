@@ -135,7 +135,8 @@ Deno.serve(async (req) => {
     const lectureId = Number(body.lecture_id)
     if (!Number.isSafeInteger(lectureId)) return json({ error: 'bad_request' }, 400)
 
-    const { data: lecture } = await db.from('lectures').select('id, title, youtube_url, course:courses(title, instructor_id)').eq('id', lectureId).maybeSingle()
+    const { data: lecture, error: lectureError } = await db.from('lectures').select('id, title, youtube_url, course:courses(title, instructor_id)').eq('id', lectureId).maybeSingle()
+    if (lectureError) throw lectureError
     if (!lecture) return json({ error: 'not_found' }, 404)
     const course = lecture.course as unknown as { title: string; instructor_id: string }
     if (course.instructor_id !== auth.user.id) {

@@ -28,7 +28,10 @@ async function callAi(action, lectureId) {
   const { error } = await supabase.functions.invoke('lecture-summary', { body: { action, lecture_id: lectureId } })
   if (!error) return null
   const body = await error.context?.json?.().catch(() => null)
-  return { message: t(REASON[body?.error] ?? FALLBACK) }
+  if (REASON[body?.error]) return { message: t(REASON[body.error]) }
+  // 원인을 찾을 수 있게 오류 코드를 함께 표시
+  const code = body?.error ?? body?.code ?? error.context?.status ?? 'network'
+  return { message: `${t(FALLBACK)} (${code})` }
 }
 
 // 교수자: 강좌 강의들의 AI 정리 상태. 작성 중인 것이 있으면 끝날 때까지 확인

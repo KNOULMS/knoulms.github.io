@@ -46,6 +46,9 @@ revoke all on public.lecture_summaries from anon, authenticated;
 grant select on public.lecture_summaries to authenticated;
 grant update (content, status) on public.lecture_summaries to authenticated;
 grant all on public.lecture_summaries to service_role;
+-- 서버 기능이 강의 주소와 담당 교수자를 확인할 때 필요 (이 프로젝트는 새 테이블 권한을 자동으로 주지 않음)
+grant usage on schema public to service_role;
+grant select on public.lectures, public.courses, public.profiles to service_role;
 
 -- 수정 시각·공개 시각 기록
 create or replace function public.lecture_summary_touch()

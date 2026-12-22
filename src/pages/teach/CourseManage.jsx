@@ -91,7 +91,7 @@ export default function CourseManage() {
         ))}
       </nav>
 
-      {current.key === 'lectures' && <LectureManager courseId={course.id} />}
+      {current.key === 'lectures' && <LectureManager courseId={course.id} courseTitle={course.title} />}
       {current.key === 'info' && (
         <div className="max-w-2xl space-y-6">
           <CourseForm course={course} onSaved={setCourse} />

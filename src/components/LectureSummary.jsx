@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { ErrorBox, formatDateTime } from './ui'
 import Markdown from './Markdown'
+import { badSections, downloadMd, lectureMd, parseNotes } from '../lib/lectureNotes'
 import { t } from '../i18n'
 
 const CHECK_MS = 15000
@@ -44,7 +45,7 @@ export function useSummaries(lectures) {
   const load = useCallback(async () => {
     if (!ids) return
     const { data, error } = await supabase.from('lecture_summaries')
-      .select('lecture_id, status, content, error, started_at, updated_at').in('lecture_id', ids.split(','))
+      .select('lecture_id, status, content, notes, error, started_at, updated_at').in('lecture_id', ids.split(','))
     if (error) return
     setReady(true)
     setRows(Object.fromEntries(data.map((r) => [r.lecture_id, r])))
@@ -70,8 +71,8 @@ export function useSummaries(lectures) {
     setErrors((e) => ({ ...e, [lectureId]: error }))
     await load()
   }
-  const save = async (lectureId, content, status) => {
-    const { error } = await supabase.from('lecture_summaries').update({ content, status }).eq('lecture_id', lectureId).select('lecture_id').single()
+  const save = async (lectureId, values) => {
+    const { error } = await supabase.from('lecture_summaries').update(values).eq('lecture_id', lectureId).select('lecture_id').single()
     setErrors((e) => ({ ...e, [lectureId]: error }))
     await load()
     return !error
@@ -86,13 +87,19 @@ export function SummaryChip({ row }) {
 }
 
 // 교수자: 초안 확인·수정·공개
-export function SummaryEditor({ lectureId, summaries }) {
+export function SummaryEditor({ lecture, courseTitle, summaries }) {
+  const lectureId = lecture.id
   const row = summaries.rows[lectureId]
-  const [text, setText] = useState(row?.content ?? '')
+  const [content, setContent] = useState(row?.content ?? '')
+  const [notes, setNotes] = useState(row?.notes ?? '')
+  const [tab, setTab] = useState('content') // content = 학생용 정리, notes = 챗봇용 문서
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const error = summaries.errors[lectureId]
-  const dirty = !!row && text !== row.content
+  const dirty = !!row && (content !== row.content || notes !== row.notes)
+  const [text, setText] = tab === 'content' ? [content, setContent] : [notes, setNotes]
+  const sections = parseNotes(notes)
+  const bad = badSections(sections)
 
   const run = async (fn) => {
     setBusy(true)
@@ -100,7 +107,7 @@ export function SummaryEditor({ lectureId, summaries }) {
     setBusy(false)
   }
   const save = (status) => run(async () => {
-    if (await summaries.save(lectureId, text, status)) setEditing(false)
+    if (await summaries.save(lectureId, { content, notes, status })) setEditing(false)
   })
   const make = () => {
     if (row?.content && !confirm(t('AI가 처음부터 다시 씁니다. 지금 내용은 지워지고 학생에게도 보이지 않게 됩니다. 계속할까요?'))) return
@@ -137,22 +144,49 @@ export function SummaryEditor({ lectureId, summaries }) {
               ? t('시청을 완료한 학생에게 보이고 있습니다.')
               : t('AI가 쓴 초안입니다. 영상과 맞는지 확인해 주세요. 공개하기 전에는 학생에게 보이지 않습니다.')}
           </p>
-          {editing ? (
-            <textarea className="input min-h-80 font-mono text-xs leading-relaxed" aria-label={t('강의 정리 내용')} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="flex gap-1" role="tablist">
+            {[['content', t('학생용 정리')], ['notes', t('챗봇용 문서')]].map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === k ? 'bg-blue-700 text-white' : 'bg-white text-slate-600 hover:bg-blue-50'}`}>{label}</button>
+            ))}
+          </div>
+          {tab === 'notes' && (
+            <p className="text-xs text-slate-500">
+              {t('강좌별 학습 AI가 답할 때 쓰는 문서입니다. 구간 제목의 시간이 영상과 맞는지 확인해 주세요.')}
+              {notes && <b className="ml-1 text-slate-700">{t('구간 {n}개', { n: sections.length })}</b>}
+              {bad.length > 0 && <span className="ml-1 text-amber-700">{t('시간을 확인할 구간: {list}번', { list: bad.join(', ') })}</span>}
+            </p>
+          )}
+          {tab === 'notes' && !notes && !editing ? (
+            <p className="rounded-xl border border-dashed border-slate-300 p-4 text-slate-500">{t('챗봇용 문서가 없습니다. [다시 만들기]를 누르면 학생용 정리와 함께 새로 만듭니다.')}</p>
+          ) : editing ? (
+            <textarea className="input min-h-80 font-mono text-xs leading-relaxed" aria-label={tab === 'content' ? t('강의 정리 내용') : t('챗봇용 문서')} value={text} onChange={(e) => setText(e.target.value)} />
           ) : (
             <div className="max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 leading-relaxed text-slate-700"><Markdown text={text} /></div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {row.status === 'draft' && <button type="button" className="btn-primary" disabled={busy || !text.trim()} onClick={() => save('published')}>{t('학생에게 공개')}</button>}
-            {dirty && <button type="button" className={row.status === 'draft' ? 'btn-secondary' : 'btn-primary'} disabled={busy || !text.trim()} onClick={() => save(row.status)}>{t('수정 저장')}</button>}
+            {row.status === 'draft' && <button type="button" className="btn-primary" disabled={busy || !content.trim()} onClick={() => save('published')}>{t('학생에게 공개')}</button>}
+            {dirty && <button type="button" className={row.status === 'draft' ? 'btn-secondary' : 'btn-primary'} disabled={busy || !content.trim()} onClick={() => save(row.status)}>{t('수정 저장')}</button>}
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditing(!editing)}>{editing ? t('미리보기') : t('내용 수정')}</button>
             {row.status === 'published' && <button type="button" className="btn-secondary" disabled={busy} onClick={() => save('draft')}>{t('공개 취소')}</button>}
+            {tab === 'notes' && notes && !dirty && <button type="button" className="btn-secondary" onClick={() => downloadMd(`${lecture.week}주차 ${lecture.title}`, lectureMd(courseTitle, lecture, notes))}>{t('md 파일 내려받기')}</button>}
             <button type="button" className="btn-ghost" disabled={busy} onClick={make}>{t('다시 만들기')}</button>
             {dirty && <span className="text-xs text-amber-700">{t('저장하지 않은 수정이 있습니다.')}</span>}
           </div>
         </>
       )}
     </div>
+  )
+}
+
+// 교수자: 공개한 강의들의 챗봇용 문서를 강좌 하나의 md 로
+export function CourseNotesDownload({ courseTitle, lectures, summaries }) {
+  const ready = (lectures ?? []).filter((l) => summaries.rows[l.id]?.status === 'published' && summaries.rows[l.id].notes)
+  if (!ready.length) return null
+  return (
+    <button type="button" className="btn-ghost text-sm" onClick={() => downloadMd(courseTitle, ready.map((l) => lectureMd(courseTitle, l, summaries.rows[l.id].notes)).join('\n'))}>
+      🤖 {t('챗봇용 문서 모두 내려받기 ({n}강)', { n: ready.length })}
+    </button>
   )
 }
 

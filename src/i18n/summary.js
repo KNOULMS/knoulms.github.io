@@ -35,4 +35,12 @@ export default {
   '강의 시청을 완료하면 볼 수 있습니다.': ['Available after you finish watching the lecture.', '完成课程观看后即可查看。', '講義の視聴を完了すると見られます。'],
   '시청을 완료하면 영상 아래 [강의 정리]가 열립니다. AI가 쓰고 교수자가 확인한 요약이며, 교수자가 공개한 강의에만 있습니다.': ['When you finish watching, [Lecture summary] opens below the video. It is written by AI and reviewed by the instructor, and appears only for lectures where the instructor published it.', '完成观看后，视频下方会显示 [课程摘要]。摘要由 AI 撰写并经教师确认，仅在教师公开的课程中提供。', '視聴を完了すると動画の下に[講義要約]が開きます。AIが書き教員が確認した要約で、教員が公開した講義にのみあります。'],
   '강의를 등록하면 AI가 강의 정리 초안을 만들고, 끝나면 🔔 알림이 옵니다. 강의의 [AI 정리]에서 내용을 확인·수정한 뒤 [학생에게 공개]를 눌러야 시청을 완료한 학생에게 보입니다. “일부 공개” 영상은 AI가 읽을 수 없습니다.': ['When you add a lecture, the AI writes a summary draft and you get a 🔔 notification. Review and edit it under [AI summary], then press [Publish to students] to show it to students who finished watching. The AI cannot read “Unlisted” videos.', '登记课程后，AI 会生成摘要草稿，完成时会有 🔔 通知。请在 [AI 摘要] 中确认、修改后点击 [向学生公开]，完成观看的学生才能看到。AI 无法读取“不公开列出”的视频。', '講義を登録するとAIが要約の下書きを作り、終わると🔔でお知らせします。[AI要約]で内容を確認・編集し[学生に公開]を押すと、視聴を完了した学生に表示されます。「限定公開」の動画はAIが読み取れません。'],
+  '학생용 정리': ['For students', '学生用摘要', '学生用要約'],
+  '챗봇용 문서': ['For the chatbot', '聊天机器人文档', 'チャットボット用文書'],
+  '강좌별 학습 AI가 답할 때 쓰는 문서입니다. 구간 제목의 시간이 영상과 맞는지 확인해 주세요.': ['The course learning AI uses this document to answer. Please check that the times in the section titles match the video.', '课程学习 AI 回答时使用此文档。请确认各段标题中的时间与视频一致。', '講座別学習AIが回答に使う文書です。区間タイトルの時間が動画と合っているか確認してください。'],
+  '구간 {n}개': ['{n} sections', '{n} 个段落', '{n}区間'],
+  '시간을 확인할 구간: {list}번': ['Check times in sections: {list}', '需确认时间的段落：第 {list} 段', '時間を確認する区間：{list}番'],
+  '챗봇용 문서가 없습니다. [다시 만들기]를 누르면 학생용 정리와 함께 새로 만듭니다.': ['There is no chatbot document. Press [Create again] to make it together with the student summary.', '尚无聊天机器人文档。点击 [重新生成] 可与学生用摘要一起重新生成。', 'チャットボット用文書がありません。[作り直す]を押すと学生用要約と一緒に新しく作ります。'],
+  'md 파일 내려받기': ['Download .md file', '下载 md 文件', 'mdファイルをダウンロード'],
+  '챗봇용 문서 모두 내려받기 ({n}강)': ['Download all chatbot documents ({n} lectures)', '下载全部聊天机器人文档（{n} 讲）', 'チャットボット用文書をすべてダウンロード（{n}講）'],
 }

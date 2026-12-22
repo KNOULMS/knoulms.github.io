@@ -1,4 +1,4 @@
-// AI 강의 정리: YouTube 공개 영상을 Gemini 로 읽어 정리 초안을 만들고 lecture_summaries 에 저장
+// AI 강의 정리: YouTube 공개 영상을 Gemini 로 읽어 학생용 정리와 챗봇용 상세 문서 초안을 만들고 lecture_summaries 에 저장
 //  요청: { action: 'start' | 'check' | 'watch', lecture_id }  (로그인한 담당 교수자·관리자만)
 //   start = 새로 만들기, check = 끝났는지 한 번 확인, watch = 끝날 때까지 뒤에서 확인(함수가 스스로 호출)
 //  필요한 비밀값: GEMINI_API_KEY   (선택: GEMINI_MODEL)
@@ -39,11 +39,14 @@ const db = createClient(SUPABASE_URL, secretKey(), { auth: { persistSession: fal
 const youtubeId = (url: string) =>
   url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1]
 
+const DIVIDER = '===챗봇용 문서==='
 const SYSTEM = `너는 대학 강의를 복습용으로 정리하는 조교다.
 - 반드시 영상에서 실제로 말하거나 화면에 보여 준 내용만 쓴다. 영상에 없는 지식, 예시, 수치를 덧붙이지 않는다.
 - 잘 들리지 않거나 확실하지 않은 부분은 지어내지 말고 "(확인 필요)"라고 표시한다.
 - 한국어로 쓴다. 전문 용어는 처음 나올 때 원어를 괄호로 함께 쓴다.
-- 인사말이나 맺음말 없이 아래 형식의 마크다운만 출력한다.
+- 인사말이나 맺음말 없이 아래 두 부분을 순서대로, 사이에 "${DIVIDER}" 한 줄을 넣어 마크다운으로만 출력한다.
+
+[첫째 부분: 학생용 정리]
 
 ## 핵심 요약
 (강의 전체를 3~5문장으로)
@@ -55,7 +58,20 @@ const SYSTEM = `너는 대학 강의를 복습용으로 정리하는 조교다.
 - **[분:초] 소주제**: 그 부분의 내용 1~2문장
 
 ## 복습 포인트
-- 강의에서 강조한 내용 3~5개`
+- 강의에서 강조한 내용 3~5개
+
+${DIVIDER}
+
+[둘째 부분: 챗봇이 질문에 답할 때 찾아볼 상세 문서]
+## 소주제 (시작 분:초~끝 분:초)
+그 구간에서 설명한 내용을 자세히 쓴다.
+
+둘째 부분의 규칙:
+- 영상 처음부터 끝까지 빠짐없이, 내용이 바뀌는 지점마다 구간을 나눈다. 구간 하나는 1~4분 정도로 하고, 시간은 겹치지 않게 순서대로 쓴다.
+- 제목은 반드시 "## 소주제 (02:30~05:10)" 형식으로 쓴다. 1시간이 넘으면 (1:02:30~1:05:10)처럼 쓴다. 시간은 영상의 실제 재생 시각이어야 한다.
+- 소주제는 학생이 질문할 만한 낱말이 들어가게 구체적으로 쓴다.
+- 정의, 이유, 순서, 예시, 화면에 나온 수치·표·코드까지 3~8문장이나 목록으로 자세히 쓴다.
+- 구간마다 따로 읽히므로 "앞에서 말한 것", "이것"처럼 다른 구간을 가리키는 말 대신 이름을 직접 쓴다.`
 
 const gemini = (path: string, init: RequestInit = {}) =>
   fetch(API + path, {
@@ -97,7 +113,12 @@ async function collect(lectureId: number): Promise<boolean> {
     .join('')
     .trim()
   console.log('usage', lectureId, data.model, JSON.stringify(data.usage ?? {}))
-  if (data.status === 'completed' && text) return save({ status: 'draft', content: text, error: '' })
+  if (data.status === 'completed' && text) {
+    const at = text.indexOf(DIVIDER)
+    const content = (at < 0 ? text : text.slice(0, at)).trim()
+    const notes = at < 0 ? '' : text.slice(at + DIVIDER.length).trim()
+    if (content) return save({ status: 'draft', content, notes, error: '' })
+  }
   console.error('failed', lectureId, data.status, JSON.stringify(data.errors ?? data.error ?? {}).slice(0, 500))
   const quota = JSON.stringify(data.errors ?? data.error ?? '').includes('RESOURCE_EXHAUSTED')
   return save({ status: 'failed', error: quota ? 'quota' : 'ai' })
@@ -166,7 +187,7 @@ Deno.serve(async (req) => {
     if (old?.status === 'processing' && Date.now() - new Date(old.started_at).getTime() < STALE_MS) return json({ ok: true })
 
     const begin = await db.from('lecture_summaries').upsert({
-      lecture_id: lectureId, status: 'processing', content: '', error: '', interaction_id: null, published_at: null, started_at: new Date().toISOString(),
+      lecture_id: lectureId, status: 'processing', content: '', notes: '', error: '', interaction_id: null, published_at: null, started_at: new Date().toISOString(),
     })
     if (begin.error) throw begin.error
 

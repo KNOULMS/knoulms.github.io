@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { SummaryChip, SummaryEditor, useSummaries } from '../../components/LectureSummary'
+import { CourseNotesDownload, SummaryChip, SummaryEditor, useSummaries } from '../../components/LectureSummary'
 import { getYoutubeId, youtubeThumb } from '../../lib/youtube'
 import { Empty, ErrorBox, Loading, formatDateTime } from '../../components/ui'
 import { MaterialEditor } from '../../components/Materials'
@@ -10,7 +10,7 @@ import { t } from '../../i18n'
 const EMPTY = { week: 1, title: '', youtube_url: '', description: '', available_from: '', due_at: '' }
 
 // 교수자: 주차별 강의 등록·수정·삭제
-export default function LectureManager({ courseId }) {
+export default function LectureManager({ courseId, courseTitle }) {
   const [lectures, setLectures] = useState(null)
   const [form, setForm] = useState(EMPTY)
   const [editingId, setEditingId] = useState(null)
@@ -143,6 +143,7 @@ export default function LectureManager({ courseId }) {
 
       <div className="space-y-5">
         {lectures?.length > 0 && <BulkSchedule lectures={lectures} onDone={load} />}
+        <CourseNotesDownload courseTitle={courseTitle} lectures={lectures} summaries={summaries} />
         {!lectures ? (
           <Loading />
         ) : lectures.length === 0 ? (
@@ -172,7 +173,7 @@ export default function LectureManager({ courseId }) {
                     </div>
                     </div>
                     {openMat === l.id && <MaterialEditor lecture={l} />}
-                    {openSum === l.id && <SummaryEditor key={`${l.id}-${summaries.rows[l.id]?.started_at}-${summaries.rows[l.id]?.status === 'processing'}`} lectureId={l.id} summaries={summaries} />}
+                    {openSum === l.id && <SummaryEditor key={`${l.id}-${summaries.rows[l.id]?.started_at}-${summaries.rows[l.id]?.status === 'processing'}`} lecture={l} courseTitle={courseTitle} summaries={summaries} />}
                   </li>
                 ))}
               </ul>

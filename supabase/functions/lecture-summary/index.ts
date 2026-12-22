@@ -1,7 +1,9 @@
 // AI 강의 정리: YouTube 공개 영상을 Gemini 로 읽어 학생용 정리와 챗봇용 상세 문서 초안을 만들고 lecture_summaries 에 저장
-//  요청: { action: 'start' | 'check' | 'watch', lecture_id }  (로그인한 담당 교수자·관리자만)
+//  요청: { action: 'start' | 'check' | 'watch' | 'sync' | 'unsync' | 'doc', lecture_id }  (로그인한 담당 교수자·관리자만)
 //   start = 새로 만들기, check = 끝났는지 한 번 확인, watch = 끝날 때까지 뒤에서 확인(함수가 스스로 호출)
+//   sync = 공개한 챗봇용 문서를 AxCMS 에 올림(비공개면 지움), unsync = AxCMS 에서 지움, doc = AxCMS 처리 상태
 //  필요한 비밀값: GEMINI_API_KEY   (선택: GEMINI_MODEL)
+//  AxCMS 자동 업로드를 쓸 때만: AXCMS_USER, AXCMS_PASSWORD   (선택: AXCMS_URL, AXCMS_WORKSPACE)
 //  설치 방법: docs/lecture-summary-setup.md
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -80,6 +82,105 @@ const gemini = (path: string, init: RequestInit = {}) =>
     signal: AbortSignal.timeout(60_000),
   })
 
+// ---------- AxCMS: 강좌별 학습 AI 의 자료 보관소 ----------
+const AX_URL = (Deno.env.get('AXCMS_URL') || 'https://axcms.edutrack.kr').replace(/\/+$/, '')
+const AX_WS = Deno.env.get('AXCMS_WORKSPACE') || '8dfb99f5-4483-488d-9f62-4d9c9c3b94d9'
+const AX_USER = Deno.env.get('AXCMS_USER') ?? ''
+const AX_PASSWORD = Deno.env.get('AXCMS_PASSWORD') ?? ''
+
+type AxFile = { id: string; file_name: string; reg_date: string; document_status: string | null }
+type Lecture = { id: number; course_id: number; week: number; title: string; youtube_url: string }
+
+class AxError extends Error {
+  constructor(public code: string, detail = '') { super(`${code} ${detail}`) }
+}
+
+// 로그인한 뒤 작업공간 API 를 부르는 함수를 돌려줌
+async function axcms() {
+  const login = await fetch(`${AX_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    body: new URLSearchParams({ username: AX_USER, password: AX_PASSWORD }),
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!login.ok) throw new AxError(login.status < 500 ? 'ax_login' : 'ax', `login ${login.status}`)
+  const { access_token } = await login.json()
+  return async (path: string, init: RequestInit = {}) => {
+    const res = await fetch(`${AX_URL}/api/v1/workspaces/${AX_WS}${path}`, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${access_token}` },
+      signal: AbortSignal.timeout(60_000),
+    })
+    if (!res.ok) throw new AxError(res.status === 401 || res.status === 403 ? 'ax_denied' : 'ax', `${init.method ?? 'GET'} ${path} ${res.status} ${(await res.text()).slice(0, 300)}`)
+    return res.status === 204 ? null : await res.json()
+  }
+}
+type Ax = Awaited<ReturnType<typeof axcms>>
+
+// 이 강의의 파일만 골라냄. 같은 작업공간의 다른 문서(매뉴얼 등)는 절대 건드리지 않도록 이름 앞부분으로 구분
+const axPrefix = (lectureId: number) => `lms-${lectureId}_`
+const axFiles = async (ax: Ax, lectureId: number): Promise<AxFile[]> =>
+  ((await ax('/files')) as AxFile[])
+    .filter((f) => f.file_name.startsWith(axPrefix(lectureId)))
+    .sort((a, b) => b.reg_date.localeCompare(a.reg_date))
+const axRemove = async (ax: Ax, files: AxFile[]) => {
+  for (const f of files) await ax(`/files/${f.id}`, { method: 'DELETE' })
+}
+
+const toSec = (v: string) => v.split(':').reduce((a, x) => a * 60 + Number(x), 0)
+
+// 챗봇용 md. src/lib/lectureNotes.js 의 lectureMd 와 같은 모양
+function lectureMd(courseTitle: string, lecture: Lecture, notes: string): string {
+  const head = /^##\s+(?:\d+[.)]\s*)?(.+?)\s*[([]\s*((?:\d+:)?\d{1,3}:\d{2})\s*[~\-–]\s*((?:\d+:)?\d{1,3}:\d{2})\s*[)\]]\s*$/
+  const vid = youtubeId(lecture.youtube_url)
+  const out = [`# ${lecture.week}주차. ${lecture.title}`, '']
+  let n = 0
+  for (const line of notes.split(/\r?\n/)) {
+    if (!/^##\s+/.test(line)) {
+      if (n) out.push(line)
+      continue
+    }
+    const m = line.match(head)
+    n++
+    out.push('', `## ${lecture.week}주차 ${n}. ${m ? `${m[1]} (${m[2]}~${m[3]})` : line.replace(/^##\s+/, '').trim()}`, '')
+    out.push(`위치: ${courseTitle} ${lecture.week}주차 「${lecture.title}」${m ? ` ${m[2]}~${m[3]}` : ''}${m && vid ? ` · 영상: https://www.youtube.com/watch?v=${vid}&t=${toSec(m[2])}s` : ''}`, '')
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n'
+}
+
+// 공개 중이면 최신 문서로 바꾸고, 아니면 지움
+async function axSync(lecture: Lecture, courseTitle: string) {
+  const { data: row, error } = await db.from('lecture_summaries').select('status, notes').eq('lecture_id', lecture.id).maybeSingle()
+  if (error) throw error
+  const ax = await axcms()
+  const old = await axFiles(ax, lecture.id)
+  if (row?.status !== 'published' || !row.notes.trim()) {
+    await axRemove(ax, old)
+    return 'none'
+  }
+
+  const name = courseTitle.trim().slice(0, 100)
+  const categories = (await ax('/categories')) as { id: string; name: string }[]
+  const category = categories.find((c) => c.name.trim() === name) ??
+    await ax('/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, workspace_id: AX_WS }) })
+
+  const safe = (v: string) => v.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60)
+  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
+  const form = new FormData()
+  const file = `${axPrefix(lecture.id)}${safe(courseTitle)} ${lecture.week}주차 ${safe(lecture.title)} ${stamp}.md`
+  form.append('file', new File([lectureMd(courseTitle, lecture, row.notes)], file, { type: 'text/markdown' }))
+  // 구간(## 제목)마다 자르고, 긴 구간을 잘게 찾더라도 답할 때는 구간 전체를 읽게 함
+  const options = {
+    strategy: 'fast', processing_type: 'stb', category_id: category.id,
+    splitter_type: 'markdown', split_by_headers: 'h2', chunk_size: '800', chunk_overlap: '100',
+    big_splitter_type: 'markdown', big_split_by_headers: 'h2', big_chunk_size: '3000', big_chunk_overlap: '0',
+    doc_metadata: JSON.stringify({ origin: 'lms', course_id: String(lecture.course_id), lecture_id: String(lecture.id), week: String(lecture.week) }),
+  }
+  for (const [k, v] of Object.entries(options)) form.append(k, v)
+  await ax('/files/upload/general/?visibility=context&extract_documents=true', { method: 'POST', body: form })
+  await axRemove(ax, old) // 새 문서를 올린 뒤에 예전 것을 지움
+  return 'processing'
+}
+
 // 끝난 작업이면 결과를 저장. 아직이면 false
 async function collect(lectureId: number): Promise<boolean> {
   const { data: row, error } = await db.from('lecture_summaries').select('status, interaction_id, started_at').eq('lecture_id', lectureId).maybeSingle()
@@ -156,7 +257,7 @@ Deno.serve(async (req) => {
     const lectureId = Number(body.lecture_id)
     if (!Number.isSafeInteger(lectureId)) return json({ error: 'bad_request' }, 400)
 
-    const { data: lecture, error: lectureError } = await db.from('lectures').select('id, title, youtube_url, course:courses(title, instructor_id)').eq('id', lectureId).maybeSingle()
+    const { data: lecture, error: lectureError } = await db.from('lectures').select('id, course_id, week, title, youtube_url, course:courses(title, instructor_id)').eq('id', lectureId).maybeSingle()
     if (lectureError) throw lectureError
     if (!lecture) return json({ error: 'not_found' }, 404)
     const course = lecture.course as unknown as { title: string; instructor_id: string }
@@ -176,6 +277,20 @@ Deno.serve(async (req) => {
       later(watch(lectureId, Math.max(1, Number(body.round) || 1), headers))
       return json({ ok: true })
     }
+    if (['sync', 'unsync', 'doc'].includes(body.action)) {
+      if (!AX_USER || !AX_PASSWORD) return json({ state: 'off' })
+      try {
+        if (body.action === 'sync') return json({ state: await axSync(lecture, course.title) })
+        const ax = await axcms()
+        const files = await axFiles(ax, lectureId)
+        if (body.action === 'doc') return json({ state: files.length ? files[0].document_status ?? 'processing' : 'none' })
+        await axRemove(ax, files)
+        return json({ state: 'none' })
+      } catch (e) {
+        console.error('axcms', e)
+        return json({ error: e instanceof AxError ? e.code : 'ax' }, 502)
+      }
+    }
     if (body.action !== 'start') return json({ error: 'bad_request' }, 400)
 
     if (!GEMINI_KEY) return json({ error: 'no_key' }, 500)
@@ -194,6 +309,13 @@ Deno.serve(async (req) => {
     const fail = async (code: string) => {
       await db.from('lecture_summaries').update({ status: 'failed', error: code }).eq('lecture_id', lectureId)
       return json({ error: code }, 502)
+    }
+    // 새로 쓰는 동안 예전 내용으로 답하지 않도록 AxCMS 문서도 지움
+    if (AX_USER && AX_PASSWORD) {
+      later((async () => {
+        const ax = await axcms()
+        await axRemove(ax, await axFiles(ax, lectureId))
+      })().catch((e) => console.error('axcms', e)))
     }
     let res: Response
     try {

@@ -43,4 +43,13 @@ export default {
   '챗봇용 문서가 없습니다. [다시 만들기]를 누르면 학생용 정리와 함께 새로 만듭니다.': ['There is no chatbot document. Press [Create again] to make it together with the student summary.', '尚无聊天机器人文档。点击 [重新生成] 可与学生用摘要一起重新生成。', 'チャットボット用文書がありません。[作り直す]を押すと学生用要約と一緒に新しく作ります。'],
   'md 파일 내려받기': ['Download .md file', '下载 md 文件', 'mdファイルをダウンロード'],
   '챗봇용 문서 모두 내려받기 ({n}강)': ['Download all chatbot documents ({n} lectures)', '下载全部聊天机器人文档（{n} 讲）', 'チャットボット用文書をすべてダウンロード（{n}講）'],
+  'AxCMS에 로그인하지 못했습니다. 관리자에게 문의하세요.': ['Could not sign in to AxCMS. Please contact an administrator.', '无法登录 AxCMS，请联系管理员。', 'AxCMSにログインできませんでした。管理者にお問い合わせください。'],
+  'AxCMS 작업공간을 쓸 권한이 없습니다. 관리자에게 문의하세요.': ['No permission to use the AxCMS workspace. Please contact an administrator.', '没有使用 AxCMS 工作区的权限，请联系管理员。', 'AxCMSの作業スペースを使う権限がありません。管理者にお問い合わせください。'],
+  'AxCMS에 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.': ['Could not update AxCMS. Please try again shortly.', '未能更新到 AxCMS，请稍后重试。', 'AxCMSに反映できませんでした。しばらくしてからもう一度お試しください。'],
+  '학습 AI에 아직 올라가지 않았습니다.': ['Not yet sent to the learning AI.', '尚未上传到学习 AI。', '学習AIにまだ登録されていません。'],
+  '학습 AI에 올리는 중입니다. 잠시 걸립니다.': ['Sending to the learning AI. This takes a moment.', '正在上传到学习 AI，请稍候。', '学習AIに登録しています。少し時間がかかります。'],
+  '학습 AI에 반영되었습니다.': ['The learning AI is up to date.', '已更新到学习 AI。', '学習AIに反映されました。'],
+  'AxCMS가 문서를 처리하지 못했습니다. [다시 올리기]를 눌러 주세요.': ['AxCMS could not process the document. Press [Send again].', 'AxCMS 未能处理该文档，请点击 [重新上传]。', 'AxCMSが文書を処理できませんでした。[もう一度登録]を押してください。'],
+  '다시 시도': ['Try again', '重试', '再試行'],
+  '다시 올리기': ['Send again', '重新上传', 'もう一度登録'],
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { CourseNotesDownload, SummaryChip, SummaryEditor, useSummaries } from '../../components/LectureSummary'
+import { CourseNotesDownload, lectureDoc, SummaryChip, SummaryEditor, useSummaries } from '../../components/LectureSummary'
 import { getYoutubeId, youtubeThumb } from '../../lib/youtube'
 import { Empty, ErrorBox, Loading, formatDateTime } from '../../components/ui'
 import { MaterialEditor } from '../../components/Materials'
@@ -85,6 +85,11 @@ export default function LectureManager({ courseId, courseTitle }) {
 
   const remove = async (l) => {
     if (!confirm(t("\"{title}\" 강의를 삭제할까요? 학생들의 시청 기록도 함께 삭제됩니다.", { title: l.title }))) return
+    // 학습 AI 가 지운 강의로 답하지 않도록 AxCMS 문서부터 지움
+    if (summaries.rows[l.id]) {
+      const doc = await lectureDoc('unsync', l.id)
+      if (doc.state === 'error') return setError(doc)
+    }
     const { error } = await supabase.from('lectures').delete().eq('id', l.id)
     if (error) return setError(error)
     if (editingId === l.id) startNew()

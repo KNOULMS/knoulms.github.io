@@ -23,6 +23,26 @@ const REASON = {
   forbidden: '담당 교수자만 할 수 있습니다.',
   ai: 'AI가 영상을 읽지 못했습니다. YouTube에서 “공개” 영상인지 확인한 뒤 다시 만들어 주세요.',
 }
+const DOC_REASON = {
+  ax_login: 'AxCMS에 로그인하지 못했습니다. 관리자에게 문의하세요.',
+  ax_denied: 'AxCMS 작업공간을 쓸 권한이 없습니다. 관리자에게 문의하세요.',
+  ax: 'AxCMS에 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+}
+const DOC_STATE = {
+  none: '학습 AI에 아직 올라가지 않았습니다.',
+  processing: '학습 AI에 올리는 중입니다. 잠시 걸립니다.',
+  completed: '학습 AI에 반영되었습니다.',
+  failed: 'AxCMS가 문서를 처리하지 못했습니다. [다시 올리기]를 눌러 주세요.',
+}
+
+// AxCMS 의 챗봇용 문서. sync = 공개 상태에 맞춤, unsync = 지움, doc = 상태 확인. 연결 전이면 'off'
+export async function lectureDoc(action, lectureId) {
+  const { data, error } = await supabase.functions.invoke('lecture-summary', { body: { action, lecture_id: lectureId } })
+  if (!error) return { state: data.state }
+  const body = await error.context?.json?.().catch(() => null)
+  if (DOC_REASON[body?.error]) return { state: 'error', message: t(DOC_REASON[body.error]) }
+  return body?.error === 'bad_request' ? { state: 'off' } : { state: 'error', message: t(DOC_REASON.ax) } // bad_request = 서버 기능이 예전 버전
+}
 const FALLBACK = 'AI 정리를 요청하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 async function callAi(action, lectureId) {
@@ -95,6 +115,22 @@ export function SummaryEditor({ lecture, courseTitle, summaries }) {
   const [tab, setTab] = useState('content') // content = 학생용 정리, notes = 챗봇용 문서
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [doc, setDoc] = useState(null) // AxCMS 문서 상태
+  const live = row?.status === 'published' && !!row.notes
+  useEffect(() => {
+    if (tab !== 'notes' || !live) return
+    let stale = false
+    const check = async () => {
+      const d = await lectureDoc('doc', lectureId)
+      if (!stale) setDoc(d)
+    }
+    if (!doc) check()
+    const id = doc?.state === 'processing' ? setTimeout(check, 5000) : 0
+    return () => {
+      stale = true
+      clearTimeout(id)
+    }
+  }, [tab, live, lectureId, doc])
   const error = summaries.errors[lectureId]
   const dirty = !!row && (content !== row.content || notes !== row.notes)
   const [text, setText] = tab === 'content' ? [content, setContent] : [notes, setNotes]
@@ -106,8 +142,12 @@ export function SummaryEditor({ lecture, courseTitle, summaries }) {
     await fn()
     setBusy(false)
   }
+  const sync = async () => setDoc(await lectureDoc('sync', lectureId))
   const save = (status) => run(async () => {
-    if (await summaries.save(lectureId, { content, notes, status })) setEditing(false)
+    const was = row.status
+    if (!(await summaries.save(lectureId, { content, notes, status }))) return
+    setEditing(false)
+    if (status === 'published' || was === 'published') await sync()
   })
   const make = () => {
     if (row?.content && !confirm(t('AI가 처음부터 다시 씁니다. 지금 내용은 지워지고 학생에게도 보이지 않게 됩니다. 계속할까요?'))) return
@@ -155,6 +195,12 @@ export function SummaryEditor({ lecture, courseTitle, summaries }) {
               {t('강좌별 학습 AI가 답할 때 쓰는 문서입니다. 구간 제목의 시간이 영상과 맞는지 확인해 주세요.')}
               {notes && <b className="ml-1 text-slate-700">{t('구간 {n}개', { n: sections.length })}</b>}
               {bad.length > 0 && <span className="ml-1 text-amber-700">{t('시간을 확인할 구간: {list}번', { list: bad.join(', ') })}</span>}
+            </p>
+          )}
+          {doc && doc.state !== 'off' && (live ? tab === 'notes' : doc.state === 'error') && (
+            <p className={`flex flex-wrap items-center gap-2 text-xs ${['error', 'failed'].includes(doc.state) ? 'text-red-700' : doc.state === 'completed' ? 'text-green-700' : 'text-slate-500'}`} role="status">
+              🤖 {doc.message ?? t(DOC_STATE[doc.state])}
+              {doc.state !== 'processing' && <button type="button" className="btn-ghost px-2 py-1 text-xs" disabled={busy || dirty} onClick={() => run(sync)}>{live ? t('다시 올리기') : t('다시 시도')}</button>}
             </p>
           )}
           {tab === 'notes' && !notes && !editing ? (

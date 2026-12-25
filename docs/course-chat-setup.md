@@ -8,7 +8,8 @@
 2. Azure ChatOpenAI, Azure OpenAI Embeddings (Weaviate 에 있으면 그것도) 의 **Connect Credential** 을 매뉴얼 챗봇과 같은 것으로 고르고 저장
    - 임베딩은 매뉴얼 챗봇과 반드시 같아야 검색됩니다.
 3. 톱니바퀴 → **Configuration → Security → Override Configuration** 을 켜고, Weaviate 의 **weaviateFilter** 만 켠 뒤 저장
-   - 기본 필터 값이 `none` 이라, 이 설정을 빠뜨리면 자료를 하나도 찾지 못합니다 (다른 강좌 자료가 새지 않게 하기 위함).
+   - 기본 필터가 없는 문서 번호(0 으로만 된 UUID)를 가리키므로, 이 설정을 빠뜨리면 자료를 하나도 찾지 못합니다 (다른 강좌 자료가 새지 않게 하기 위함).
+   - 필터는 `{"where": …}` 형식만 적용됩니다. 다른 형식은 오류 없이 무시되어 전체 문서가 검색되고, `And` 처럼 `operands` 로 묶는 조건은 서버 오류가 납니다.
 4. 왼쪽 **API Keys** 에서 키를 새로 만들고, 챗플로우의 **`</>`** 에서 그 키를 선택
    - 키를 걸지 않으면 누구나 챗플로우를 직접 불러 강의 내용을 볼 수 있습니다. **Make Public** 도 켜지 않습니다.
 

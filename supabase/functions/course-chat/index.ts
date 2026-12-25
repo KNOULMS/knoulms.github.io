@@ -164,8 +164,9 @@ Deno.serve(async (req) => {
     const docs = await axDocs()
     const ids = lectures.flatMap((l) => docs.filter((d) => d.name.startsWith(`lms-${l.id}_`)).map((d) => d.id))
     if (!ids.length) return json({ error: 'not_ready' }, 409)
-    const equal = (id: string) => ({ operator: 'Equal', target: { property: 'document_id' }, value: id })
-    const filter = ids.length === 1 ? equal(ids[0]) : { operator: 'Or', filters: ids.map(equal), value: null }
+    // 이 Flowise 서버는 { where: … } 형식만 검색에 적용함. 다른 형식은 오류 없이 무시되어 전체 문서가 검색됨
+    // And 처럼 operands 로 묶는 조건은 서버 오류가 나므로 ContainsAny 사용. document_id 는 UUID 형식이어야 함
+    const filter = { where: { operator: 'ContainsAny', path: ['document_id'], valueTextArray: ids } }
 
     const now = lectures.find((l) => l.id === Number(body.lecture_id))
     const position = Number.isFinite(body.position) ? Number(body.position) : -1
@@ -195,9 +196,15 @@ Deno.serve(async (req) => {
     const data = await res.json()
 
     // 검색 제한이 풀려 다른 자료가 섞였으면 답을 보내지 않음
-    const used = (data.sourceDocuments ?? []).flat().map((d: { metadata?: { document_id?: string } }) => d?.metadata?.document_id)
-    if (used.some((id: string) => !ids.includes(id))) {
-      console.error('filter', courseId, JSON.stringify([...new Set(used)]))
+    //  근거 문서는 sourceDocuments 와 usedTools 양쪽에 올 수 있음. 검색 결과는 있는데 근거 문서를 알 수 없으면 확인할 수 없으므로 막음
+    type Source = { metadata?: { document_id?: string } }
+    type Tool = { toolOutput?: unknown; sourceDocuments?: Source[] }
+    const tools: Tool[] = (data.usedTools ?? []).filter(Boolean)
+    const sources: Source[] = [data.sourceDocuments ?? [], tools.map((t) => t.sourceDocuments ?? [])].flat(3).filter(Boolean)
+    const used = sources.map((d) => d.metadata?.document_id ?? '')
+    const hidden = !used.length && tools.some((t) => String(t.toolOutput ?? '').trim())
+    if (hidden || used.some((id) => !ids.includes(id))) {
+      console.error('filter', courseId, hidden ? 'no source documents' : JSON.stringify([...new Set(used)]))
       return json({ error: 'filter' }, 502)
     }
     const text = String(data.text ?? '').trim()

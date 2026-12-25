@@ -30,4 +30,5 @@ export default {
   "이 강좌에서 꼭 알아야 할 개념은 무엇인가요?": ["What concepts must I know in this course?","本课程必须掌握哪些概念？","この講座で必ず知っておくべき概念は何ですか？"],
   "1주차 강의에서는 무엇을 배우나요?": ["What do we learn in week 1?","第 1 周的课程学什么？","第1週の講義では何を学びますか？"],
   "AI 답변은 틀릴 수 있습니다. 중요한 내용은 강의 영상에서 확인하세요.": ["AI answers can be wrong. Check important points in the lecture video.","AI 的回答可能有误，重要内容请以讲课视频为准。","AIの回答は間違うことがあります。重要な内容は講義動画で確認してください。"],
+  "이어서 물어보기": ["Follow-up questions","继续提问","続けて質問する"],
 }

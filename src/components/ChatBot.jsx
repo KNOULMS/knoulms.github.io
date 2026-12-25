@@ -12,6 +12,17 @@ const FLOW = (import.meta.env.VITE_FLOWISE_CHATFLOW_ID ?? '').trim()
 
 const SUGGESTIONS = ['수강신청은 어떻게 하나요?', '출석은 어떻게 인정되나요?', '과제는 어디서 제출하나요?', '교수자 권한은 어떻게 받나요?']
 
+// Flowise 후속 질문: 배열이 JSON 문자열로 (때로는 두 번) 감싸여 옴
+function followUpsOf(value) {
+  try {
+    for (let i = 0; i < 3 && typeof value === 'string'; i++) value = JSON.parse(value)
+  } catch {
+    return []
+  }
+  const list = Array.isArray(value) ? value : value?.questions
+  return Array.isArray(list) ? [...new Set(list.filter((q) => typeof q === 'string' && q.trim()).map((q) => q.trim()))].slice(0, 3) : []
+}
+
 async function send(question, { chatId }) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 60000)
@@ -24,7 +35,7 @@ async function send(question, { chatId }) {
     })
     if (!res.ok) throw new Error(res.status === 429 ? 'limit' : `HTTP ${res.status}`)
     const data = await res.json()
-    return { text: (typeof data === 'string' ? data : data.text ?? data.json?.text ?? '').trim(), chatId: data.chatId }
+    return { text: (typeof data === 'string' ? data : data.text ?? data.json?.text ?? '').trim(), chatId: data.chatId, followUps: followUpsOf(data.followUpPrompts) }
   } catch (err) {
     throw new Error(err.message === 'limit'
       ? t('질문이 너무 많습니다. 잠시 후 다시 시도해 주세요.')

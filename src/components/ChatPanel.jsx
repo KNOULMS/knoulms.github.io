@@ -3,7 +3,7 @@ import Markdown from './Markdown'
 import { t } from '../i18n'
 
 // 채팅 창 공통 부분 (매뉴얼 도우미, 강좌 학습 AI)
-// - send(question, state) → { text, refs?, chatId? } 를 돌려주거나 안내 문구를 담은 Error 를 던짐
+// - send(question, state) → { text, refs?, followUps?, chatId? } 를 돌려주거나 안내 문구를 담은 Error 를 던짐
 // - children({ open, toggle }) = 여닫는 버튼
 const MAX_LEN = 500
 const OPENED = 'lms-chat-opened' // 채팅 창은 한 번에 하나만 열림
@@ -60,7 +60,7 @@ export default function ChatPanel({ store, icon, title, subtitle, greeting, sugg
     try {
       const r = await send(question, state)
       chatId = r.chatId
-      reply = { role: 'bot', text: r.text || t('답변을 받지 못했습니다. 다시 질문해 주세요.'), refs: r.refs }
+      reply = { role: 'bot', text: r.text || t('답변을 받지 못했습니다. 다시 질문해 주세요.'), refs: r.refs, followUps: r.followUps }
     } catch (err) {
       reply = { role: 'bot', text: err.message, error: true }
     }
@@ -97,17 +97,18 @@ export default function ChatPanel({ store, icon, title, subtitle, greeting, sugg
             <Bubble role="bot" text={greeting} />
             {state.messages.length === 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {suggestions.map((q) => (
-                  <button key={q} onClick={() => ask(q)} className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50">
-                    {q}
-                  </button>
-                ))}
+                {suggestions.map((q) => <Suggestion key={q} text={q} onAsk={ask} />)}
               </div>
             )}
             {state.messages.map((m, i) => (
               <div key={i} className="space-y-1.5">
                 <Bubble {...m} />
                 {m.refs?.length > 0 && renderRefs?.(m.refs, () => setOpen(false))}
+                {!busy && i === state.messages.length - 1 && m.followUps?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={t('이어서 물어보기')}>
+                    {m.followUps.map((q) => <Suggestion key={q} text={q} onAsk={ask} />)}
+                  </div>
+                )}
               </div>
             ))}
             {busy && (
@@ -150,6 +151,14 @@ export default function ChatPanel({ store, icon, title, subtitle, greeting, sugg
 
       {children({ open, toggle: () => setOpen((o) => !o) })}
     </div>
+  )
+}
+
+function Suggestion({ text, onAsk }) {
+  return (
+    <button onClick={() => onAsk(text)} className="rounded-2xl border border-blue-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-blue-800 hover:bg-blue-50">
+      {text}
+    </button>
   )
 }
 
